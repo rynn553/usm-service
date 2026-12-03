@@ -73,30 +73,22 @@ if ($error === '') {
         JOIN departments d ON d.id = r.department_id
         JOIN service_types t ON t.id = r.service_type_id
         JOIN handlers h ON h.id = r.handler_id
-        WHERE (
-            (r.status = 'completed'
-             AND r.payment_date >= :pay_start
-             AND r.payment_date < :pay_end)
-            OR
-            (r.status = 'returned'
-             AND r.returned_at >= :return_start
-             AND r.returned_at < :return_end)
-        )
+        WHERE r.status = 'completed'
+          AND r.payment_date >= :start_date
+          AND r.payment_date < :end_date
     ";
     $params = [
-        'pay_start' => $startDate->format('Y-m-d'),
-        'pay_end' => $endDate->format('Y-m-d'),
-        'return_start' => $startDate->format('Y-m-d 00:00:00'),
-        'return_end' => $endDate->format('Y-m-d 00:00:00'),
+        'start_date' => $startDate->format('Y-m-d'),
+        'end_date' => $endDate->format('Y-m-d'),
     ];
 
     try {
         $statement = $pdo->prepare(
             "SELECT
                 COUNT(*) AS total_services,
-                SUM(CASE WHEN r.status = 'completed' THEN 1 ELSE 0 END) AS total_pay,
-                SUM(CASE WHEN r.status = 'returned' THEN 1 ELSE 0 END) AS total_return,
-                COALESCE(SUM(CASE WHEN r.status = 'completed' THEN r.estimated_cost ELSE 0 END), 0) AS total_payment
+                COUNT(*) AS total_pay,
+                0 AS total_return,
+                COALESCE(SUM(r.estimated_cost), 0) AS total_payment
              $fromAndWhere"
         );
 
@@ -116,7 +108,7 @@ if ($error === '') {
                 d.name AS department_name,
                 t.name AS service_type_name,
                 r.estimated_cost,
-                CASE WHEN r.status = 'completed' THEN r.payment_date ELSE DATE(r.returned_at) END AS outcome_date,
+                r.payment_date AS outcome_date,
                 r.reference_no,
                 r.status,
                 h.name AS handler_name
@@ -391,12 +383,12 @@ if ($exportRequested && $error === '') {
                 </div>
 
 <div class="report-actions">
-    <button type="submit" class="report-button active-search-btn">
-        View Report
+    <button type="submit" class="report-button active-search-btn icon-button" aria-label="Search report" title="Search report">
+        ⌕
     </button>
 
-    <a href="<?= APP_BASE ?>/reports.php" class="report-reset">
-        Reset
+    <a href="<?= APP_BASE ?>/reports.php" class="report-reset icon-button" aria-label="Reset report" title="Reset report">
+        ↻
     </a>
 </div>
             </form>

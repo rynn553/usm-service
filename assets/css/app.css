@@ -224,7 +224,7 @@ input:not([type="hidden"]) {
   .brand-mark {
     flex-basis: 58px;
     height: 58px;
-    font-size: 22px;
+    font-size: 25px !important;
   }
   .workspace-header {
     padding: 18px;
@@ -3215,6 +3215,28 @@ html:has(.details-dialog[open]) {
     font-weight: 700;
 }
 .report-filter .report-button.active-search-btn:hover { background: #43156f; }
+.report-filter .report-button.active-search-btn.icon-button {
+    display: inline-grid;
+    place-items: center;
+    width: 46px;
+    min-width: 46px;
+    height: 46px;
+    min-height: 46px;
+    padding: 0;
+    font-size: 22px;
+    line-height: 1;
+}
+.report-filter .report-reset.icon-button {
+    display: inline-grid;
+    place-items: center;
+    width: 46px;
+    min-width: 46px;
+    height: 46px;
+    min-height: 46px;
+    padding: 0;
+    font-size: 24px;
+    line-height: 1;
+}
 
 .report-period h2 {
     margin: 28px 0 16px;
