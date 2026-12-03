@@ -84,7 +84,7 @@ INSERT INTO `handlers` (`id`, `name`, `is_active`) VALUES
 (1, 'Shafiza', 1),
 (2, 'Zairil', 1),
 (3, 'Salleh', 1),
-(4, 'Nazir', 1),
+(4, 'Nizar', 1),
 (5, 'Abdillah', 1),
 (6, 'Fauzi', 1),
 (7, 'Hisham', 1),
@@ -106,14 +106,16 @@ CREATE TABLE `service_requests` (
   `estimated_cost` decimal(10,2) NOT NULL,
   `requested_at` datetime NOT NULL,
   `handler_id` int(10) UNSIGNED NOT NULL,
-  `status` enum('in_progress','ready','completed') NOT NULL DEFAULT 'in_progress',
+  `status` enum('in_progress','ready','completed','returned') NOT NULL DEFAULT 'in_progress',
   `ready_at` datetime DEFAULT NULL,
   `picked_up_at` datetime DEFAULT NULL,
   `payment_date` date DEFAULT NULL,
   `reference_no` varchar(100) DEFAULT NULL,
   `completed_at` datetime DEFAULT NULL,
+  `returned_at` datetime DEFAULT NULL,
   `created_by` int(10) UNSIGNED NOT NULL,
   `completed_by` int(10) UNSIGNED DEFAULT NULL,
+  `returned_by` int(10) UNSIGNED DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `requester_phone` varchar(30) DEFAULT NULL,
@@ -176,13 +178,13 @@ CREATE TABLE `service_types` (
 --
 
 INSERT INTO `service_types` (`id`, `name`, `is_active`) VALUES
-(1, 'Pemasangan Sistem Pengoperasian Komputer', 1),
-(2, 'Pemasangan Perisian Microsoft Office', 1),
-(3, 'Pemasangan Perisian Antivirus/SPSS', 1),
-(4, 'Perkhidmatan Merungkai Isu Komputer', 1),
-(5, 'Perkhidmatan Imbasan dan Pembersihan Virus Komputer', 1),
-(6, 'Perkhidmatan Konfigurasi Wi-Fi', 1),
-(7, 'Perkhidmatan Penukaran/ Pemasangan Perkakasan Komputer', 1);
+(1, 'Computer Operating System Installation', 1),
+(2, 'Microsoft Office Installation', 1),
+(3, 'Antivirus/SPSS Software Installation', 1),
+(4, 'Computer Troubleshooting', 1),
+(5, 'Computer Virus Scanning and Removal', 1),
+(6, 'Wi-Fi Configuration', 1),
+(7, 'Computer Hardware Replacement/Installation', 1);
 
 -- --------------------------------------------------------
 
@@ -233,10 +235,12 @@ ALTER TABLE `service_requests`
   ADD KEY `fk_request_handler_directory` (`handler_id`),
   ADD KEY `fk_request_creator` (`created_by`),
   ADD KEY `fk_request_completer` (`completed_by`),
+  ADD KEY `fk_request_returner` (`returned_by`),
   ADD KEY `idx_request_date` (`requested_at`),
   ADD KEY `idx_type_date` (`service_type_id`,`requested_at`),
   ADD KEY `idx_status` (`status`),
-  ADD KEY `idx_completion_date` (`completed_at`);
+  ADD KEY `idx_completion_date` (`completed_at`),
+  ADD KEY `idx_return_date` (`returned_at`);
 
 --
 -- Indexes for table `service_request_hardware`
@@ -315,6 +319,7 @@ ALTER TABLE `users`
 --
 ALTER TABLE `service_requests`
   ADD CONSTRAINT `fk_request_completer` FOREIGN KEY (`completed_by`) REFERENCES `users` (`id`),
+  ADD CONSTRAINT `fk_request_returner` FOREIGN KEY (`returned_by`) REFERENCES `users` (`id`),
   ADD CONSTRAINT `fk_request_creator` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`),
   ADD CONSTRAINT `fk_request_department` FOREIGN KEY (`department_id`) REFERENCES `departments` (`id`),
   ADD CONSTRAINT `fk_request_handler_directory` FOREIGN KEY (`handler_id`) REFERENCES `handlers` (`id`),

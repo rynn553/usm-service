@@ -1,3 +1,5 @@
+// Shared service-form, active-request, payment-dialog, and navigation behavior.
+// ===== assets/js/active-requests.js =====
 (() => {
   function init(root) {
     if (!root) return;
@@ -105,12 +107,12 @@
     form
       .querySelectorAll('input[name="accessories[]"]')
       .forEach((el) => (el.checked = acc.includes(el.value)));
-    const known = ["Charger", "Mouse", "Beg Laptop"];
+    const known = ["Charger", "Mouse", "Laptop Bag", "Other"];
     const other = acc.find((v) => !known.includes(v));
     if (other) {
       form.querySelector("[data-other-accessory]").checked = true;
       form.querySelector("[data-accessory-other]").value =
-        other === "Lain-lain" ? "" : other;
+        other === "Other" ? "" : other;
     }
     update(form);
   };
@@ -121,12 +123,83 @@
   );
 })();
 (() => {
+  const dialog = document.getElementById("payment-dialog");
+  const frame = document.getElementById("payment-frame");
+  if (!dialog || !frame) return;
+
+  let contentHeight = 720;
+  const sizeFrame = () => {
+    const maxHeight = Math.max(220, window.innerHeight - 150);
+    const minHeight = Math.min(560, maxHeight);
+    frame.style.height = Math.min(Math.max(minHeight, contentHeight), maxHeight) + "px";
+  };
+
+  document.querySelectorAll(".pay-trigger").forEach((trigger) =>
+    trigger.addEventListener("click", () => {
+      trigger.closest("details")?.removeAttribute("open");
+      contentHeight = 720;
+      frame.src = trigger.dataset.paymentUrl;
+      dialog.showModal();
+      sizeFrame();
+    }),
+  );
+  dialog.querySelector("[data-close-payment]").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  window.addEventListener("resize", sizeFrame);
+  window.addEventListener("message", (event) => {
+    if (event.origin !== window.location.origin || event.source !== frame.contentWindow) return;
+    if (event.data?.type === "payment-height" && Number.isFinite(event.data.height)) {
+      contentHeight = Math.ceil(event.data.height);
+      sizeFrame();
+    }
+  });
+})();
+(() => {
+  const frame = document.getElementById("service-record-frame");
+  const dialog = document.getElementById("new-service-record");
+  const trigger = document.getElementById("new-record-trigger");
+  if (!frame || !dialog || !trigger) return;
+
+  let contentHeight = 720;
+  const sizeFrame = () => {
+    const maxHeight = Math.max(220, window.innerHeight - 150);
+    const minHeight = Math.min(560, maxHeight);
+    frame.style.height = Math.min(Math.max(minHeight, contentHeight), maxHeight) + "px";
+  };
+
+  trigger.addEventListener("click", () => {
+    dialog.showModal();
+    sizeFrame();
+  });
+  dialog.querySelector("[data-close-new-record]").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  window.addEventListener("resize", sizeFrame);
+
+  window.addEventListener("message", (event) => {
+    if (event.origin !== window.location.origin || event.source !== frame.contentWindow) return;
+    if (event.data?.type === "service-record-cancel") {
+      dialog.close();
+      return;
+    }
+    if (event.data?.type !== "service-record-height" || !Number.isFinite(event.data.height)) return;
+    contentHeight = Math.ceil(event.data.height);
+    sizeFrame();
+  });
+})();
+(() => {
   const records = JSON.parse(
     document.getElementById("active-records-json")?.textContent || "{}",
   );
   const detail = document.getElementById("details-dialog"),
     edit = document.getElementById("edit-dialog"),
-    ready = document.getElementById("ready-dialog");
+    ready = document.getElementById("ready-dialog"),
+    returned = document.getElementById("return-dialog"),
+    deleted = document.getElementById("delete-dialog");
+  if (!detail || !edit || !ready || !returned || !deleted) return;
   document
     .querySelectorAll(".dialog-close")
     .forEach((b) =>
@@ -169,7 +242,21 @@
       ready.showModal();
     }),
   );
-  [detail, edit, ready].forEach((d) =>
+  document.querySelectorAll(".return-trigger").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.getElementById("return-id").value = b.dataset.id;
+      document.getElementById("return-uid").textContent = b.dataset.uid;
+      returned.showModal();
+    }),
+  );
+  document.querySelectorAll(".delete-trigger").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.getElementById("delete-id").value = b.dataset.id;
+      document.getElementById("delete-uid").textContent = b.dataset.uid;
+      deleted.showModal();
+    }),
+  );
+  [detail, edit, ready, returned, deleted].forEach((d) =>
     d.addEventListener("click", (e) => {
       if (e.target === d) d.close();
     }),
@@ -181,6 +268,7 @@
 // Floating action menus: keep popover anchored to its own trigger even inside scrolling tables.
 (() => {
   const menus = [...document.querySelectorAll(".active-action-menu")];
+  if (!menus.length) return;
   const popups = new Map(
     menus.map((menu) => [menu, menu.querySelector(".active-action-popover")]),
   );
@@ -256,3 +344,39 @@
   window.addEventListener("resize", place);
   window.addEventListener("scroll", place, true);
 })();
+
+
+// ===== Shared sidebar controls =====
+(() => {
+  const toggle = document.querySelector(".menu-toggle");
+  const menu = document.getElementById("sidebar-menu");
+  if (!toggle || !menu) return;
+  const mobile = window.matchMedia("(max-width: 800px)");
+  const setMobileOpen = (open) => {
+    menu.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+    toggle.title = open ? "Close navigation" : "Open navigation";
+    toggle.classList.toggle("is-open", open);
+  };
+  const adapt = () => {
+    if (mobile.matches) {
+      toggle.hidden = false;
+      setMobileOpen(false);
+    } else {
+      toggle.hidden = true;
+      menu.hidden = false;
+    }
+  };
+  toggle.addEventListener("click", () => setMobileOpen(menu.hidden));
+  menu.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && mobile.matches) {
+      setMobileOpen(false);
+      toggle.focus();
+    }
+  });
+  mobile.addEventListener("change", adapt);
+  adapt();
+})();
+
+

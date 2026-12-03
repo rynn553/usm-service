@@ -7,7 +7,14 @@ require_login();
 require __DIR__ . '/../config/database.php';
 
 $activePage = 'payment';
-    date_default_timezone_set('Asia/Kuala_Lumpur');
+date_default_timezone_set('Asia/Kuala_Lumpur');
+$popup = (string) ($_GET['popup'] ?? $_POST['popup'] ?? '') === '1';
+if ($popup) {
+    header('X-Frame-Options: SAMEORIGIN');
+} else {
+    header('Location: ' . APP_BASE . '/aktif.php', true, 303);
+    exit;
+}
 
 $paymentError = '';
 $paymentDate = date('Y-m-d');
@@ -35,23 +42,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     );
 
     if (!valid_csrf()) {
-        $paymentError = 'Sesi borang tidak sah. Sila cuba lagi.';
+        $paymentError = 'Invalid form session. Please try again.';
     } elseif ($submittedUid === '' || strlen($submittedUid) > 40) {
-        $paymentError = 'UID tidak sah.';
+        $paymentError = 'Invalid UID.';
     } elseif (!$pickupConfirmed) {
-        $paymentError = 'Sila sahkan pengambilan terlebih dahulu.';
+        $paymentError = 'Confirm collection first.';
     } elseif (
         !$parsedDate ||
         $parsedDate->format('Y-m-d') !== $paymentDate ||
         $paymentDate < '1000-01-01' ||
         $paymentDate > date('Y-m-d')
     ) {
-        $paymentError = 'Tarikh bayaran tidak sah atau melebihi hari ini.';
+        $paymentError = 'The payment date is invalid or in the future.';
     } elseif (
         $referenceNo === '' ||
         mb_strlen($referenceNo, 'UTF-8') > 100
     ) {
-        $paymentError = 'No. Rujukan diperlukan, maksimum 100 aksara.';
+        $paymentError = 'Reference number is required (maximum 100 characters).';
     } else {
         try {
             $statement = $pdo->prepare(
@@ -75,7 +82,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($statement->rowCount() === 1) {
                 $_SESSION['payment_success'] =
-                    'Pengambilan dan bayaran berjaya disahkan.';
+                    'Collection and payment confirmed successfully.';
+
+                if ($popup) {
+                    echo '<!doctype html><html lang="en-GB"><meta charset="utf-8"><script>window.parent.location.href=' . json_encode(APP_BASE . '/aktif.php') . ';</script></html>';
+                    exit;
+                }
 
                 header(
                     'Location: ' . APP_BASE .
@@ -88,12 +100,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $paymentError =
-                'Rekod tidak ditemui atau statusnya bukan Ready. Sila cari semula.';
+                'Record not found or its status is not Ready. Search again.';
         } catch (PDOException $exception) {
             error_log('Complete payment: ' . $exception->getMessage());
 
             $paymentError =
-                'Maklumat tidak dapat disimpan. Sila cuba lagi.';
+                'The information could not be saved. Please try again.';
         }
     }
 }
@@ -119,7 +131,7 @@ $labels = [
 
 if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($uid === '' || strlen($uid) > 40) {
-        $error = 'Sila masukkan UID yang sah.';
+        $error = 'Enter a valid UID.';
     } else {
         try {
             $statement = $pdo->prepare(
@@ -139,17 +151,17 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
             $request = $statement->fetch(PDO::FETCH_ASSOC);
 
             if (!$request) {
-                $error = 'Tiada permintaan ditemui untuk UID tersebut.';
+                $error = 'No request found for that UID.';
             }
         } catch (PDOException $exception) {
             error_log('Payment search: ' . $exception->getMessage());
-            $error = 'Carian gagal. Sila cuba lagi.';
+            $error = 'Search failed. Please try again.';
         }
     }
 }
 ?>
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="en-GB">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -157,22 +169,16 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Completion & Payment | USM Services</title>
 
     <link rel="stylesheet"
-          href="<?= APP_BASE ?>/assets/css/style.css">
-    <link rel="stylesheet"
-          href="<?= APP_BASE ?>/assets/css/sidebar.css">
-    <link rel="stylesheet"
-          href="<?= APP_BASE ?>/assets/css/dashboard.css">
-    <link rel="stylesheet"
-          href="<?= APP_BASE ?>/assets/css/payments.css?v=20261027c">
-    <script src="<?= APP_BASE ?>/assets/js/sidebar.js" defer></script>
+          href="<?= APP_BASE ?>/assets/css/app.css?v=20261203-sidebar-static">
+    <script src="<?= APP_BASE ?>/assets/js/app.js?v=20261203-sidebar-static" defer></script>
 </head>
 
-<body class="workspace amdi-type">
-    <?php require __DIR__ . '/../includes/sidebar.php'; ?>
+<body class="workspace amdi-type<?= $popup ? ' payment-popup' : '' ?>">
+    <?php if (!$popup) require __DIR__ . '/../includes/sidebar.php'; ?>
 
     <div class="dashboard-area">
-        <header class="dashboard-header">
-            <h1>Completion &amp; Payment</h1>
+        <header class="dashboard-header<?= $popup ? ' payment-popup-header' : '' ?>">
+            <h1><?= $popup ? 'Pickup &amp; Payment' : 'Completion &amp; Payment' ?></h1>
 
             <form method="post" action="<?= APP_BASE ?>/logout.php">
                 <input
@@ -189,6 +195,7 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <main class="dashboard-main" id="main-content" tabindex="-1">
             <section class="payment-panel">
+                <?php if (!$popup): ?>
                 <h2>Search Request</h2>
 
                 <p>
@@ -204,7 +211,7 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
                             type="text"
                             id="uid"
                             name="uid"
-                            
+                            value="<?= e($uid) ?>"
                             maxlength="40"
                             required
                         >
@@ -214,7 +221,7 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
                         Search
                     </button>
                 </form>
-
+                <?php endif; ?>
             <?php if ($successMessage !== ''): ?>
     <p class="payment-message success" role="status">
         <?= e($successMessage) ?>
@@ -308,7 +315,7 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
     </h3>
 
     <form method="post"
-          action="<?= APP_BASE ?>/payments/index.php"
+          action="<?= APP_BASE ?>/payments/index.php<?= $popup ? '?popup=1' : '' ?>"
           class="completion-form">
 
         <input type="hidden"
@@ -318,6 +325,7 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
         <input type="hidden"
                name="uid"
                value="<?= e($request['uid']) ?>">
+        <?php if ($popup): ?><input type="hidden" name="popup" value="1"><?php endif; ?>
 
         <label class="pickup-check">
             <input
@@ -361,7 +369,7 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
 
         <button type="submit" class="payment-primary">
-            Confirm Completion
+            Confirm Pickup &amp; Payment
         </button>
     </form>
 
@@ -390,5 +398,15 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
             </section>
         </main>
     </div>
+<?php if ($popup): ?>
+<script>
+    (() => {
+        const sendHeight = () => window.parent.postMessage({ type: "payment-height", height: document.documentElement.scrollHeight }, window.location.origin);
+        new ResizeObserver(sendHeight).observe(document.body);
+        window.addEventListener("load", sendHeight);
+        sendHeight();
+    })();
+</script>
+<?php endif; ?>
 </body>
 </html>

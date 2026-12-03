@@ -12,6 +12,8 @@ $error = '';
 
 $totalServices = 0;
 $totalPayment = '0.00';
+$totalPay = 0;
+$totalReturn = 0;
 
 $monthNames = [
     1 => 'January',
@@ -48,7 +50,7 @@ $month = is_string($monthInput)
     : false;
 
 if ($year === false || $month === false) {
-    $error = 'Sila pilih bulan dan tahun yang sah.';
+    $error = 'Select a valid month and year.';
     $year = (int) date('Y');
     $month = (int) date('n');
 }
@@ -66,26 +68,35 @@ if ($error === '') {
         ? $startDate->modify('+1 year')
         : $startDate->modify('+1 month');
 
-    $params = [
-        'start_date' => $startDate->format('Y-m-d'),
-        'end_date' => $endDate->format('Y-m-d'),
-    ];
-
     $fromAndWhere = "
         FROM service_requests r
         JOIN departments d ON d.id = r.department_id
         JOIN service_types t ON t.id = r.service_type_id
         JOIN handlers h ON h.id = r.handler_id
-        WHERE r.status = 'completed'
-          AND r.payment_date >= :start_date
-          AND r.payment_date < :end_date
+        WHERE (
+            (r.status = 'completed'
+             AND r.payment_date >= :pay_start
+             AND r.payment_date < :pay_end)
+            OR
+            (r.status = 'returned'
+             AND r.returned_at >= :return_start
+             AND r.returned_at < :return_end)
+        )
     ";
+    $params = [
+        'pay_start' => $startDate->format('Y-m-d'),
+        'pay_end' => $endDate->format('Y-m-d'),
+        'return_start' => $startDate->format('Y-m-d 00:00:00'),
+        'return_end' => $endDate->format('Y-m-d 00:00:00'),
+    ];
 
     try {
         $statement = $pdo->prepare(
             "SELECT
                 COUNT(*) AS total_services,
-                COALESCE(SUM(r.estimated_cost), 0) AS total_payment
+                SUM(CASE WHEN r.status = 'completed' THEN 1 ELSE 0 END) AS total_pay,
+                SUM(CASE WHEN r.status = 'returned' THEN 1 ELSE 0 END) AS total_return,
+                COALESCE(SUM(CASE WHEN r.status = 'completed' THEN r.estimated_cost ELSE 0 END), 0) AS total_payment
              $fromAndWhere"
         );
 
@@ -93,6 +104,8 @@ if ($error === '') {
         $summary = $statement->fetch(PDO::FETCH_ASSOC);
 
         $totalServices = (int) $summary['total_services'];
+        $totalPay = (int) $summary['total_pay'];
+        $totalReturn = (int) $summary['total_return'];
         $totalPayment = $summary['total_payment'];
 
         $statement = $pdo->prepare(
@@ -103,18 +116,19 @@ if ($error === '') {
                 d.name AS department_name,
                 t.name AS service_type_name,
                 r.estimated_cost,
-                r.payment_date,
+                CASE WHEN r.status = 'completed' THEN r.payment_date ELSE DATE(r.returned_at) END AS outcome_date,
                 r.reference_no,
+                r.status,
                 h.name AS handler_name
              $fromAndWhere
-             ORDER BY r.payment_date DESC, r.id DESC"
+             ORDER BY outcome_date DESC, r.id DESC"
         );
 
         $statement->execute($params);
         $records = $statement->fetchAll(PDO::FETCH_ASSOC);
     } catch (PDOException $exception) {
         error_log('Service report: ' . $exception->getMessage());
-        $error = 'Laporan tidak dapat dipaparkan. Sila cuba lagi.';
+        $error = 'The report could not be displayed. Please try again.';
     }
 }
 $exportRequested = ($_GET['export'] ?? null) === 'excel';
@@ -126,41 +140,46 @@ if ($exportRequested && $error === '') {
     $sheet = $spreadsheet->getActiveSheet();
     $sheet->setTitle('Service Report');
 
-    // Tajuk laporan
-    $sheet->mergeCells('A1:F1');
+    // Report heading and outcome summary.
+    $sheet->mergeCells('A1:G1');
     $sheet->setCellValue('A1', 'USM Service Report');
 
-    $sheet->mergeCells('A2:F2');
+    $sheet->mergeCells('A2:G2');
     $sheet->setCellValue('A2', $periodLabel);
 
-    $sheet->setCellValue('A3', 'Completed services');
-    $sheet->setCellValue('B3', $totalServices);
+    $sheet->setCellValue('A3', 'Pay outcomes');
+    $sheet->setCellValue('B3', $totalPay);
 
-    $sheet->setCellValue('D3', 'Total payment (RM)');
-    $sheet->setCellValue('E3', (float) $totalPayment);
-    $sheet->getStyle('E3')
+    $sheet->setCellValue('C3', 'Return outcomes');
+    $sheet->setCellValue('D3', $totalReturn);
+
+    $sheet->setCellValue('E3', 'Paid total (RM)');
+    $sheet->setCellValue('F3', (float) $totalPayment);
+    $sheet->getStyle('F3')
         ->getNumberFormat()
         ->setFormatCode('#,##0.00');
 
     // Tajuk lajur
     $sheet->fromArray([
-        'Date',
+        'Outcome Date',
         'Name',
         'Department',
         'Service Type',
         'Reference No.',
         'Total (RM)',
+        'Status',
     ], null, 'A5');
 
     $row = 6;
 
     foreach ($records as $record) {
-        // Simpan teks sebagai teks, termasuk No. Rujukan.
+        // Simpan teks sebagai teks, termasuk Reference Number.
         $textCells = [
             'B' => $record['requester_name'],
             'C' => $record['department_name'],
             'D' => $record['service_type_name'],
             'E' => $record['reference_no'] ?? '',
+            'G' => $record['status'] === 'completed' ? 'Pay' : 'Return',
         ];
 
         foreach ($textCells as $column => $value) {
@@ -171,15 +190,14 @@ if ($exportRequested && $error === '') {
             );
         }
 
-        $sheet->setCellValue(
-            'F' . $row,
-            (float) $record['estimated_cost']
-        );
+        if ($record['status'] === 'completed') {
+            $sheet->setCellValue('F' . $row, (float) $record['estimated_cost']);
+        }
 
         $sheet->setCellValue(
             'A' . $row,
             \PhpOffice\PhpSpreadsheet\Shared\Date::PHPToExcel(
-                new DateTimeImmutable($record['payment_date'])
+                new DateTimeImmutable($record['outcome_date'])
             )
         );
 
@@ -197,21 +215,21 @@ if ($exportRequested && $error === '') {
             ->getNumberFormat()
             ->setFormatCode('dd/mm/yyyy');
 
-        $sheet->setAutoFilter('A5:F' . $lastDataRow);
+        $sheet->setAutoFilter('A5:G' . $lastDataRow);
 
-        $sheet->getStyle('A6:F' . $lastDataRow)
+        $sheet->getStyle('A6:G' . $lastDataRow)
             ->getAlignment()
             ->setVertical(
                 \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_TOP
             );
     }
 
-    // Jumlah di bawah jadual
+    // Total row below the table
     $sheet->mergeCells('A' . $row . ':E' . $row);
     $sheet->setCellValue('A' . $row, 'TOTAL · ' . $totalServices . ' records');
     $sheet->setCellValue('F' . $row, (float) $totalPayment);
 
-    $sheet->getStyle('A' . $row . ':F' . $row)
+    $sheet->getStyle('A' . $row . ':G' . $row)
         ->getFont()
         ->setBold(true);
 
@@ -219,15 +237,15 @@ if ($exportRequested && $error === '') {
         ->getNumberFormat()
         ->setFormatCode('#,##0.00');
 
-    // Kemasan
+    // Formatting
     $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(18);
 
-    $sheet->getStyle('A5:F5')->getFont()
+    $sheet->getStyle('A5:G5')->getFont()
         ->setBold(true)
         ->getColor()
         ->setARGB('FFFFFFFF');
 
-    $sheet->getStyle('A5:F5')->getFill()
+    $sheet->getStyle('A5:G5')->getFill()
         ->setFillType(
             \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID
         )
@@ -244,20 +262,21 @@ if ($exportRequested && $error === '') {
         'D' => 42,
         'E' => 28,
         'F' => 20,
+        'G' => 16,
     ];
 
     foreach ($widths as $column => $width) {
         $sheet->getColumnDimension($column)->setWidth($width);
     }
 
-    $sheet->getStyle('A5:F' . $row)
+    $sheet->getStyle('A5:G' . $row)
         ->getAlignment()
         ->setWrapText(true);
 
     $filename = $month === 0
-        ? sprintf('laporan-perkhidmatan-%04d.xlsx', $year)
+        ? sprintf('service-report-%04d.xlsx', $year)
         : sprintf(
-            'laporan-perkhidmatan-%04d-%02d.xlsx',
+            'service-report-%04d-%02d.xlsx',
             $year,
             $month
         );
@@ -266,7 +285,7 @@ if ($exportRequested && $error === '') {
     $temporaryFile = tempnam(sys_get_temp_dir(), 'usm_excel_');
 
     if ($temporaryFile === false) {
-        $error = 'Fail Excel tidak dapat disediakan.';
+        $error = 'The Excel file could not be prepared.';
     } else {
         try {
             $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx(
@@ -288,7 +307,7 @@ if ($exportRequested && $error === '') {
             exit;
         } catch (Throwable $exception) {
             error_log('Excel export: ' . $exception->getMessage());
-            $error = 'Eksport Excel gagal. Sila cuba lagi.';
+            $error = 'Excel export failed. Please try again.';
         } finally {
             if (is_file($temporaryFile)) {
                 unlink($temporaryFile);
@@ -300,7 +319,7 @@ if ($exportRequested && $error === '') {
 }
 ?>
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="en-GB">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -308,15 +327,9 @@ if ($exportRequested && $error === '') {
     <title>Reports | USM Services</title>
 
     <link rel="stylesheet"
-          href="<?= APP_BASE ?>/assets/css/style.css">
-    <link rel="stylesheet"
-          href="<?= APP_BASE ?>/assets/css/sidebar.css">
-    <link rel="stylesheet"
-          href="<?= APP_BASE ?>/assets/css/dashboard.css">
-    <link rel="stylesheet"
-          href="<?= APP_BASE ?>/assets/css/reports.css?v=20261027-font2">
+          href="<?= APP_BASE ?>/assets/css/app.css?v=20261203-active-report-polish">
 
-    <script src="<?= APP_BASE ?>/assets/js/sidebar.js" defer></script>
+    <script src="<?= APP_BASE ?>/assets/js/app.js?v=20261203-active-report-polish" defer></script>
 </head>
 
 <body class="workspace amdi-type">
@@ -378,7 +391,7 @@ if ($exportRequested && $error === '') {
                 </div>
 
 <div class="report-actions">
-    <button type="submit" class="report-button">
+    <button type="submit" class="report-button active-search-btn">
         View Report
     </button>
 
@@ -404,25 +417,9 @@ if ($exportRequested && $error === '') {
             'export' => 'excel',
         ])) ?>"
     >
-        Eksport Excel
+        Export to Excel
     </a>
 </div>
-
-                <section class="report-summary" aria-label="Report summary">
-                    <div class="report-stat">
-                        <span>Completed services</span>
-                        <strong><?= $totalServices ?></strong>
-                        
-                    </div>
-
-                    <div class="report-stat">
-                        <span>Total payment</span>
-                        <strong>
-                            RM <?= number_format((float) $totalPayment, 2) ?>
-                        </strong>
-                        
-                    </div>
-                </section>
 
                 <section class="report-table-panel"
                          aria-label="Service report records">
@@ -438,7 +435,8 @@ if ($exportRequested && $error === '') {
                                     <th>PAYMENT DATE</th>
                                     <th>REFERENCE NO.</th>
                                     <th>HANDLER</th>
-                                    <th>COST</th>
+                                    <th>COST (RM)</th>
+                                    <th>STATUS</th>
                                 </tr>
                             </thead>
 
@@ -464,7 +462,7 @@ if ($exportRequested && $error === '') {
                                         <td class="report-nowrap">
                                             <?= e(date(
                                                 'd/m/Y',
-                                                strtotime($record['payment_date'])
+                                                strtotime($record['outcome_date'])
                                             )) ?>
                                         </td>
 
@@ -476,18 +474,16 @@ if ($exportRequested && $error === '') {
                                             <?= e($record['handler_name']) ?>
                                         </td>
                                         <td class="report-nowrap">
-                                            RM <?= number_format(
-                                                (float) $record['estimated_cost'],
-                                                2
-                                            ) ?>
+                                            <?= $record['status'] === 'completed' ? 'RM ' . number_format((float) $record['estimated_cost'], 2) : '—' ?>
                                         </td>
+                                        <td><?= $record['status'] === 'completed' ? 'Pay' : 'Return' ?></td>
                                     </tr>
                                 <?php endforeach; ?>
 
                                 <?php if (!$records): ?>
                                     <tr>
-                                        <td colspan="8" class="report-empty">
-                                            No payment records found for this period.
+                                        <td colspan="9" class="report-empty">
+                                            No Pay or Return records found for this period.
                                         </td>
                                     </tr>
                                 <?php endif; ?>
@@ -496,7 +492,7 @@ if ($exportRequested && $error === '') {
 <tfoot>
     <tr>
         <th colspan="7">
-            TOTAL COST · <?= $totalServices ?> records
+            TOTAL PAID · <?= $totalPay ?> Pay records · <?= $totalReturn ?> Return records
         </th>
 
         <td class="report-nowrap">
@@ -504,6 +500,7 @@ if ($exportRequested && $error === '') {
                 RM <?= number_format((float) $totalPayment, 2) ?>
             </strong>
         </td>
+        <td></td>
     </tr>
 </tfoot>
                         </table>

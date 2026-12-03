@@ -1,37 +1,37 @@
 <?php
 
 declare(strict_types=1);
-const HARDWARE_SERVICE_NAME = 'Perkhidmatan Penukaran/ Pemasangan Perkakasan Komputer';
+const HARDWARE_SERVICE_NAME = 'Computer Hardware Replacement/Installation';
 function multi_ids(mixed $raw, array $types): array
 {
-    if (!is_array($raw) || !$raw || count($raw) > 30) throw new InvalidArgumentException('Pilih sekurang-kurangnya satu jenis perkhidmatan.');
+    if (!is_array($raw) || !$raw || count($raw) > 30) throw new InvalidArgumentException('Select at least one service type.');
     $allowed = array_map(static fn($t) => (int)$t['id'], $types);
     $ids = [];
     foreach ($raw as $value) {
-        if (!is_string($value) || !ctype_digit($value) || !in_array((int)$value, $allowed, true)) throw new InvalidArgumentException('Jenis perkhidmatan tidak sah.');
+        if (!is_string($value) || !ctype_digit($value) || !in_array((int)$value, $allowed, true)) throw new InvalidArgumentException('Invalid service type.');
         $ids[] = (int)$value;
     }
     return array_values(array_unique($ids));
 }
 function hardware_service_id(array $types): ?int
 {
-    foreach ($types as $type) if (preg_match('/Penukaran\s*\/\s*Pemasangan Perkakasan/i', $type['name'])) return (int)$type['id'];
+    foreach ($types as $type) if (preg_match('/(?:Computer Hardware Replacement\s*\/\s*Installation|Perkhidmatan Penukaran\s*\/\s*Pemasangan Perkakasan)/i', $type['name'])) return (int)$type['id'];
     return null;
 }
 function multi_hardware(mixed $raw, bool $required): array
 {
     if (!$required) return [];
-    if (!is_array($raw) || !$raw || count($raw) > 20) throw new InvalidArgumentException('Tambah sekurang-kurangnya satu rekod perkakasan (maksimum 20).');
+    if (!is_array($raw) || !$raw || count($raw) > 20) throw new InvalidArgumentException('Add at least one hardware item (maximum 20).');
     $result = [];
     foreach ($raw as $item) {
-        if (!is_array($item)) throw new InvalidArgumentException('Maklumat perkakasan tidak sah.');
+        if (!is_array($item)) throw new InvalidArgumentException('Invalid hardware information.');
         $fields = [];
         foreach (['work_type', 'hardware_type', 'old_model', 'new_model', 'old_serial', 'new_serial', 'notes'] as $key) {
-            if (!is_string($item[$key] ?? null)) throw new InvalidArgumentException('Maklumat perkakasan tidak lengkap.');
+            if (!is_string($item[$key] ?? null)) throw new InvalidArgumentException('Hardware information is incomplete.');
             $fields[$key] = trim($item[$key]);
         }
-        if (!in_array($fields['work_type'], ['replacement', 'installation'], true) || $fields['hardware_type'] === '' || $fields['new_model'] === '') throw new InvalidArgumentException('Jenis kerja, jenis perkakasan dan model baharu wajib diisi.');
-        foreach (['hardware_type' => 120, 'old_model' => 255, 'new_model' => 255, 'old_serial' => 150, 'new_serial' => 150, 'notes' => 1000] as $key => $limit) if (mb_strlen($fields[$key]) > $limit) throw new InvalidArgumentException('Maklumat perkakasan terlalu panjang.');
+        if (!in_array($fields['work_type'], ['replacement', 'installation'], true) || $fields['hardware_type'] === '' || $fields['new_model'] === '') throw new InvalidArgumentException('Work type, hardware type and new model are required.');
+        foreach (['hardware_type' => 120, 'old_model' => 255, 'new_model' => 255, 'old_serial' => 150, 'new_serial' => 150, 'notes' => 1000] as $key => $limit) if (mb_strlen($fields[$key]) > $limit) throw new InvalidArgumentException('Hardware information is too long.');
         if ($fields['work_type'] === 'installation') {
             $fields['old_model'] = '';
             $fields['old_serial'] = '';
@@ -78,21 +78,21 @@ function device_input(array $post): array
     $d = [];
     foreach ($keys as $key) $d[$key] = is_string($post[$key] ?? null) ? trim($post[$key]) : '';
     $raw = $post['accessories'] ?? [];
-    if (!is_array($raw) || count($raw) > 4) throw new InvalidArgumentException('Aksesori tidak sah.');
-    $allowed = ['Charger', 'Mouse', 'Beg Laptop', 'Lain-lain'];
-    foreach ($raw as $v) if (!is_string($v) || !in_array($v, $allowed, true)) throw new InvalidArgumentException('Aksesori tidak sah.');
-    $d['accessories'] = array_values(array_unique($raw));
-    if (!in_array('Lain-lain', $d['accessories'], true)) $d['accessory_other'] = '';
-    if (!in_array($d['device_ownership'], ['usm', 'personal'], true)) throw new InvalidArgumentException('Pilih pemilikan peranti.');
-    if (!in_array($d['device_type'], ['Laptop', 'Desktop', 'Printer', 'Other'], true)) throw new InvalidArgumentException('Pilih jenis peranti.');
+    if (!is_array($raw) || count($raw) > 4) throw new InvalidArgumentException('Invalid accessories.');
+    $allowed = ['Charger', 'Mouse', 'Laptop Bag', 'Other', 'Beg Laptop', 'Lain-lain'];
+    foreach ($raw as $v) if (!is_string($v) || !in_array($v, $allowed, true)) throw new InvalidArgumentException('Invalid accessories.');
+    $d['accessories'] = array_values(array_unique(array_map(static fn($v) => $v === 'Beg Laptop' ? 'Laptop Bag' : ($v === 'Lain-lain' ? 'Other' : $v), $raw)));
+    if (!in_array('Other', $d['accessories'], true)) $d['accessory_other'] = '';
+    if (!in_array($d['device_ownership'], ['usm', 'personal'], true)) throw new InvalidArgumentException('Select device ownership.');
+    if (!in_array($d['device_type'], ['Laptop', 'Desktop', 'Printer', 'Other'], true)) throw new InvalidArgumentException('Select a device type.');
     if ($d['device_type'] !== 'Other') $d['device_type_other'] = '';
-    if ($d['device_type'] === 'Other' && $d['device_type_other'] === '') throw new InvalidArgumentException('Nyatakan jenis peranti.');
+    if ($d['device_type'] === 'Other' && $d['device_type_other'] === '') throw new InvalidArgumentException('Specify the device type.');
     if ($d['device_ownership'] === 'personal') $d['asset_number'] = '';
-    if ($d['device_brand'] === '' || $d['device_model'] === '') throw new InvalidArgumentException('Jenama dan model peranti wajib diisi.');
-    foreach (['requester_phone' => 30, 'requester_email' => 190, 'device_type_other' => 100, 'device_brand' => 120, 'device_model' => 150, 'device_serial' => 150, 'asset_number' => 150, 'accessory_other' => 255, 'condition_notes' => 1000] as $k => $max) if (mb_strlen($d[$k]) > $max) throw new InvalidArgumentException('Maklumat peranti atau pemohon terlalu panjang.');
-    if ($d['requester_email'] !== '' && !filter_var($d['requester_email'], FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Format emel tidak sah.');
-    if ($d['requester_phone'] !== '' && !preg_match('/^[0-9+() .-]{7,30}$/D', $d['requester_phone'])) throw new InvalidArgumentException('Format nombor telefon tidak sah.');
-    if (!in_array($d['device_condition'], ['unchecked', 'good', 'damaged', 'off'], true)) throw new InvalidArgumentException('Keadaan peranti tidak sah.');
+    if ($d['device_brand'] === '' || $d['device_model'] === '') throw new InvalidArgumentException('Device brand and model are required.');
+    foreach (['requester_phone' => 30, 'requester_email' => 190, 'device_type_other' => 100, 'device_brand' => 120, 'device_model' => 150, 'device_serial' => 150, 'asset_number' => 150, 'accessory_other' => 255, 'condition_notes' => 1000] as $k => $max) if (mb_strlen($d[$k]) > $max) throw new InvalidArgumentException('Device or requester information is too long.');
+    if ($d['requester_email'] !== '' && !filter_var($d['requester_email'], FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Invalid email format.');
+    if ($d['requester_phone'] !== '' && !preg_match('/^[0-9+() .-]{7,30}$/D', $d['requester_phone'])) throw new InvalidArgumentException('Invalid phone number format.');
+    if (!in_array($d['device_condition'], ['unchecked', 'good', 'damaged', 'off'], true)) throw new InvalidArgumentException('Invalid device condition.');
     return $d;
 }
 function save_device(PDO $pdo, int $id, array $d): void
@@ -100,7 +100,7 @@ function save_device(PDO $pdo, int $id, array $d): void
     $cols = ['requester_phone', 'requester_email', 'device_ownership', 'device_type', 'device_type_other', 'device_brand', 'device_model', 'device_serial', 'asset_number', 'device_condition', 'condition_notes'];
     $sets = implode(',', array_map(static fn($c) => "$c=?", $cols));
     $pdo->prepare("UPDATE service_requests SET $sets WHERE id=?")->execute([...array_map(static fn($c) => $d[$c] ?: null, $cols), $id]);
-    $accessories = array_map(static fn($v) => $v === 'Lain-lain' ? ($d['accessory_other'] ?: 'Lain-lain') : $v, $d['accessories']);
+    $accessories = array_map(static fn($v) => $v === 'Other' ? ($d['accessory_other'] ?: 'Other') : $v, $d['accessories']);
     $pdo->prepare('UPDATE service_requests SET accessories=? WHERE id=?')->execute([implode(', ', $accessories), $id]);
 }
 function fetch_device(PDO $pdo, array $rows): array
@@ -108,7 +108,7 @@ function fetch_device(PDO $pdo, array $rows): array
     if (!$rows) return $rows;
     foreach ($rows as &$r) {
         $value = trim((string)($r['accessories'] ?? ''));
-        $r['accessories'] = $value === '' ? [] : array_map('trim', explode(',', $value));
+        $r['accessories'] = $value === '' ? [] : array_map(static fn($v) => $v === 'Beg Laptop' ? 'Laptop Bag' : ($v === 'Lain-lain' ? 'Other' : $v), array_map('trim', explode(',', $value)));
     }
     unset($r);
     return $rows;

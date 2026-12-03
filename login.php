@@ -3,7 +3,7 @@
 declare(strict_types=1);
 require __DIR__ . '/includes/auth.php';
 if (!empty($_SESSION['user_id'])) {
-  header('Location: ' . APP_BASE . '/home.php');
+  header('Location: ' . APP_BASE . '/aktif.php');
   exit;
 }
 $error = '';
@@ -13,11 +13,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
   if (!valid_csrf()) {
     http_response_code(403);
-    $error = 'Sesi borang tidak sah. Sila cuba lagi.';
+    $error = 'Invalid form session. Please try again.';
   } elseif ($username === '' || $password === '') {
-    $error = 'Sila masukkan username dan password.';
+    $error = 'Enter your username and password.';
   } elseif (strlen($username) > 100 || strlen($password) > 4096) {
-    $error = 'Username atau password tidak sah.';
+    $error = 'The username or password is incorrect.';
   } else {
     try {
       require __DIR__ . '/config/database.php';
@@ -31,27 +31,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         session_regenerate_id(true);
         $_SESSION = ['user_id' => (int) $user['id'], 'user_name' => $user['name']];
         csrf_token();
-        header('Location: ' . APP_BASE . '/home.php');
+        header('Location: ' . APP_BASE . '/aktif.php');
         exit;
       }
-      $error = 'Username atau password tidak sah.';
+      $error = 'The username or password is incorrect.';
     } catch (PDOException $exception) {
       error_log('USM login database error: ' . $exception->getMessage());
       http_response_code(503);
-      $error = 'Sistem tidak dapat dihubungi. Sila cuba semula sebentar lagi.';
+      $error = 'The system could not be reached. Please try again shortly.';
     }
   }
   unset($password);
 }
 ?>
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="en-GB">
 
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#32165e">
-  <title>Log Masuk | e-Servis Digital@PKTAAB</title>
+  <title>Sign In | Digital e-Service@PKTAAB</title>
   <style>
     :root {
       --purple: #38196c;
@@ -480,7 +480,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="logo-frame">
           <img src="<?= APP_BASE ?>/usm-logo.png" alt="Logo rasmi Universiti Sains Malaysia" width="286" height="232">
         </div>
-        <h1>e-Servis Digital@PKTAAB</h1>
+        <h1>Digital e-Service@PKTAAB</h1>
         <p class="brand-subtitle">IT SERVICE MANAGEMENT SYSTEM</p>
         <div class="brand-rule" aria-hidden="true"></div>
       </div>
@@ -489,7 +489,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <section class="form-panel" aria-labelledby="login-title">
       <div class="form-wrap">
         <span class="form-kicker">IT Staff Portal</span>
-        <h2 id="login-title">Selamat Datang</h2>
+        <h2 id="login-title">Welcome</h2>
         <p class="form-description">Sign in using your IT staff account.</p>
         <?php if ($error !== ''): ?><div class="alert" role="alert"><?= e($error) ?></div><?php endif; ?>
         <?php if (isset($_GET['logged_out'])): ?><p class="notice" role="status">You have logged out.</p><?php endif; ?>
@@ -503,10 +503,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <label for="password">Password</label>
             <div class="password-field">
               <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter password" required>
-              <button class="password-toggle" type="button" aria-controls="password" aria-pressed="false" hidden>Tunjuk</button>
+              <button class="password-toggle" type="button" aria-controls="password" aria-pressed="false" hidden>Show</button>
             </div>
           </div>
-          <button class="login-submit" type="submit">Log Masuk <span aria-hidden="true">→</span></button>
+          <button class="login-submit" type="submit">Sign In <span aria-hidden="true">→</span></button>
         </form>
         <p class="footnote">Access is for authorised IT staff only.</p>
       </div>
@@ -521,7 +521,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       toggle.addEventListener('click', function() {
         const show = password.type === 'password';
         password.type = show ? 'text' : 'password';
-        toggle.textContent = show ? 'Sembunyi' : 'Tunjuk';
+        toggle.textContent = show ? 'Hide' : 'Show';
         toggle.setAttribute('aria-pressed', String(show));
       });
     })();

@@ -35,31 +35,49 @@ try {
 } catch (PDOException $e) {
   error_log($e->getMessage());
   http_response_code(503);
-  exit('Tidak dapat memuatkan pilihan.');
+  exit('Could not load the options.');
+}
+$summary = ['total_payment' => 0.0, 'in_progress' => 0, 'ready' => 0, 'complete' => 0];
+try {
+  $summaryStatement = $pdo->query("SELECT
+    COALESCE(SUM(CASE WHEN status='completed' THEN estimated_cost ELSE 0 END),0) AS total_payment,
+    COALESCE(SUM(CASE WHEN status='in_progress' THEN 1 ELSE 0 END),0) AS in_progress,
+    COALESCE(SUM(CASE WHEN status='ready' THEN 1 ELSE 0 END),0) AS ready,
+    COALESCE(SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END),0) AS complete
+    FROM service_requests");
+  $summary = $summaryStatement->fetch(PDO::FETCH_ASSOC) ?: $summary;
+} catch (PDOException $e) {
+  error_log('Active request summary: ' . $e->getMessage());
 }
 $search = mb_substr(trim(is_string($_GET['q'] ?? null) ? $_GET['q'] : ''), 0, 120);
 $status = (string)($_GET['status'] ?? 'all');
 if (!in_array($status, ['all', 'in_progress', 'ready'], true)) $status = 'all';
 $sort = (string)($_GET['sort'] ?? 'status_first');
 if (!in_array($sort, ['status_first', 'newest', 'oldest'], true)) $sort = 'status_first';
-$date = is_string($_GET['date'] ?? null) ? trim($_GET['date']) : '';
-if ($date !== '' && (!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $date) || !DateTimeImmutable::createFromFormat('!Y-m-d', $date) || DateTimeImmutable::createFromFormat('!Y-m-d', $date)->format('Y-m-d') !== $date)) $date = '';
 $page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
-$back = http_build_query(['q' => $search, 'status' => $status, 'date' => $date, 'sort' => $sort, 'page' => $page]);
+$back = http_build_query(['q' => $search, 'status' => $status, 'sort' => $sort, 'page' => $page]);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $action = (string)($_POST['action'] ?? '');
   $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
   parse_str(is_string($_POST['return'] ?? null) ? $_POST['return'] : '', $ret);
-  $safeReturn = http_build_query(['q' => mb_substr(trim(is_string($ret['q'] ?? null) ? $ret['q'] : ''), 0, 120), 'status' => in_array($ret['status'] ?? '', ['in_progress', 'ready'], true) ? $ret['status'] : 'all', 'date' => is_string($ret['date'] ?? null) ? $ret['date'] : '', 'sort' => in_array($ret['sort'] ?? '', ['status_first', 'newest', 'oldest'], true) ? $ret['sort'] : 'status_first', 'page' => filter_var($ret['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1]);
-  if (!valid_csrf() || !$id || !in_array($action, ['ready', 'edit'], true)) {
-    $_SESSION['active_flash'] = ['error', 'Permintaan tidak sah.'];
+  $safeReturn = http_build_query(['q' => mb_substr(trim(is_string($ret['q'] ?? null) ? $ret['q'] : ''), 0, 120), 'status' => in_array($ret['status'] ?? '', ['in_progress', 'ready'], true) ? $ret['status'] : 'all', 'sort' => in_array($ret['sort'] ?? '', ['status_first', 'newest', 'oldest'], true) ? $ret['sort'] : 'status_first', 'page' => filter_var($ret['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1]);
+  if (!valid_csrf() || !$id || !in_array($action, ['ready', 'return', 'delete', 'edit'], true)) {
+    $_SESSION['active_flash'] = ['error', 'Invalid request.'];
     go_back($safeReturn);
   }
   try {
     if ($action === 'ready') {
       $stmt = $pdo->prepare("UPDATE service_requests SET status='ready',ready_at=NOW() WHERE id=? AND status='in_progress'");
       $stmt->execute([$id]);
-      $_SESSION['active_flash'] = $stmt->rowCount() ? ['success', 'Status berjaya ditukar kepada Ready.'] : ['error', 'Status tidak berubah.'];
+      $_SESSION['active_flash'] = $stmt->rowCount() ? ['success', 'Service marked complete and ready for payment.'] : ['error', 'The status was not changed.'];
+    } elseif ($action === 'return') {
+      $stmt = $pdo->prepare("UPDATE service_requests SET status='returned',returned_at=NOW(),returned_by=? WHERE id=? AND status='in_progress'");
+      $stmt->execute([(int)$_SESSION['user_id'], $id]);
+      $_SESSION['active_flash'] = $stmt->rowCount() ? ['success', 'Device marked as returned to staff.'] : ['error', 'The status was not changed.'];
+    } elseif ($action === 'delete') {
+      $stmt = $pdo->prepare("DELETE FROM service_requests WHERE id=? AND status IN ('in_progress','ready')");
+      $stmt->execute([$id]);
+      $_SESSION['active_flash'] = $stmt->rowCount() ? ['success', 'Active request deleted.'] : ['error', 'Only active requests can be deleted.'];
     } else {
       $fields = [];
       foreach (['requester_name', 'department_id', 'service_details', 'estimated_cost', 'requested_at', 'handler_id'] as $field) $fields[$field] = is_string($_POST[$field] ?? null) ? trim($_POST[$field]) : '';
@@ -67,22 +85,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $hardware = multi_hardware($_POST['hardware'] ?? null, $hardwareTypeId !== null && in_array($hardwareTypeId, $ids, true));
       $deviceData = device_input($_POST);
       $when = DateTimeImmutable::createFromFormat('!Y-m-d', $fields['requested_at']);
-      if ($fields['requester_name'] === '' || mb_strlen($fields['requester_name']) > 150 || mb_strlen($fields['service_details']) > 5000 || !valid_lookup($departments, $fields['department_id']) || !valid_lookup($handlers, $fields['handler_id']) || !preg_match('/^\d{1,8}(?:\.\d{1,2})?$/D', $fields['estimated_cost']) || !$when || $when->format('Y-m-d') !== $fields['requested_at']) throw new InvalidArgumentException('Sila lengkapkan semua medan dengan maklumat yang sah.');
+      if ($fields['requester_name'] === '' || mb_strlen($fields['requester_name']) > 150 || mb_strlen($fields['service_details']) > 5000 || !valid_lookup($departments, $fields['department_id']) || !valid_lookup($handlers, $fields['handler_id']) || !preg_match('/^\d{1,8}(?:\.\d{1,2})?$/D', $fields['estimated_cost']) || !$when || $when->format('Y-m-d') !== $fields['requested_at']) throw new InvalidArgumentException('Complete all fields with valid information.');
       $pdo->beginTransaction();
       $stmt = $pdo->prepare("UPDATE service_requests SET requester_name=?,department_id=?,service_type_id=?,service_details=?,estimated_cost=?,requested_at=CONCAT(?, ' ', TIME(requested_at)),handler_id=? WHERE id=? AND status IN ('in_progress','ready')");
       $stmt->execute([$fields['requester_name'], (int)$fields['department_id'], $ids[0], $fields['service_details'], $fields['estimated_cost'], $when->format('Y-m-d'), (int)$fields['handler_id'], $id]);
       $check = $pdo->prepare("SELECT COUNT(*) FROM service_requests WHERE id=? AND status IN ('in_progress','ready')");
       $check->execute([$id]);
-      if (!(int)$check->fetchColumn()) throw new RuntimeException('Rekod sudah selesai atau tidak ditemui.');
+      if (!(int)$check->fetchColumn()) throw new RuntimeException('The record is already complete or could not be found.');
       save_multi($pdo, (int)$id, $ids, $hardware);
       save_device($pdo, (int)$id, $deviceData);
       $pdo->commit();
-      $_SESSION['active_flash'] = ['success', 'Butiran perkhidmatan berjaya disimpan.'];
+      $_SESSION['active_flash'] = ['success', 'Service details saved successfully.'];
     }
   } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('Active update: ' . $e->getMessage());
-    $_SESSION['active_flash'] = ['error', $e instanceof InvalidArgumentException ? $e->getMessage() : 'Perubahan gagal disimpan.'];
+    $_SESSION['active_flash'] = ['error', $e instanceof InvalidArgumentException ? $e->getMessage() : 'Changes could not be saved.'];
   }
   go_back($safeReturn);
 }
@@ -91,11 +109,6 @@ $params = [];
 if ($status !== 'all') {
   $conditions[] = 'r.status=:status';
   $params['status'] = $status;
-}
-if ($date !== '') {
-  $conditions[] = 'r.requested_at >= :date_start AND r.requested_at < :date_end';
-  $params['date_start'] = $date . ' 00:00:00';
-  $params['date_end'] = (new DateTimeImmutable($date))->modify('+1 day')->format('Y-m-d 00:00:00');
 }
 if ($search !== '') {
   $conditions[] = "(CAST(r.id AS CHAR) LIKE :numeric_id OR r.requester_name LIKE :requester OR h.name LIKE :handler)";
@@ -122,7 +135,7 @@ try {
 } catch (PDOException $e) {
   error_log($e->getMessage());
   http_response_code(503);
-  exit('Senarai permintaan tidak dapat dimuatkan. Jalankan migration SQL dahulu.');
+  exit('The request list could not be loaded. Run the SQL migration first.');
 }
 $typeNames = [];
 foreach ($types as $type) $typeNames[(int)$type['id']] = $type['name'];
@@ -130,43 +143,53 @@ $flash = $_SESSION['active_flash'] ?? null;
 unset($_SESSION['active_flash']);
 $created = $_SESSION['service_created_uid'] ?? null;
 unset($_SESSION['service_created_uid']);
-function page_url(int $page, string $q, string $status, string $date, string $sort): string
+$paymentSuccess = $_SESSION['payment_success'] ?? null;
+unset($_SESSION['payment_success']);
+function page_url(int $page, string $q, string $status, string $sort): string
 {
-  return APP_BASE . '/aktif.php?' . http_build_query(['q' => $q, 'status' => $status, 'date' => $date, 'sort' => $sort, 'page' => $page]);
+  return APP_BASE . '/aktif.php?' . http_build_query(['q' => $q, 'status' => $status, 'sort' => $sort, 'page' => $page]);
 }
 ?>
 <!doctype html>
-<html lang="ms">
+<html lang="en-GB">
 
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Active Requests | USM Services</title>
-  <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/style.css?v=20261027-filter-clean">
-  <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/sidebar.css">
-  <script src="<?= APP_BASE ?>/assets/js/sidebar.js" defer></script>
-  <script src="<?= APP_BASE ?>/assets/js/active-requests.js" defer></script>
+  <title>Active Requests | USM Service</title>
+  <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/app.css?v=20261203-active-report-polish">
+  <script src="<?= APP_BASE ?>/assets/js/app.js?v=20261203-active-report-polish" defer></script>
 </head>
 
 <body class="workspace active-page"><?php $activePage = 'active';
                                     require __DIR__ . '/includes/sidebar.php'; ?>
   <div class="active-area">
     <header class="active-header">
-      <div>
+      <div class="active-heading">
         <h1>Active Requests</h1>
       </div>
-      <form action="<?= APP_BASE ?>/logout.php" method="post"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><button class="active-logout" type="submit">Log Out ↗</button></form>
+      <div class="active-header-actions">
+        <button type="button" id="new-record-trigger" class="active-primary active-new-record" aria-haspopup="dialog" aria-controls="new-service-record">+ New Record</button>
+        <form action="<?= APP_BASE ?>/logout.php" method="post"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><button class="active-logout" type="submit">Log Out ↗</button></form>
+      </div>
     </header>
     <main id="main-content" class="active-main" tabindex="-1">
       <?php if ($flash): ?><div class="active-alert <?= $flash[0] === 'success' ? 'success' : 'error' ?>" role="status"><?= e($flash[1]) ?></div><?php endif; ?>
-      <?php if ($created): ?><div class="active-alert success" role="status">Rekod baharu berjaya disimpan. Rujukan: <strong><?= e((string)$created) ?></strong></div><?php endif; ?>
+      <?php if ($created): ?><div class="active-alert success" role="status">New record saved successfully. Reference: <strong><?= e((string)$created) ?></strong></div><?php endif; ?>
+      <?php if ($paymentSuccess): ?><div class="active-alert success" role="status"><?= e((string)$paymentSuccess) ?></div><?php endif; ?>
+      <section class="active-summary-grid" aria-label="Service request summary">
+        <article class="active-summary-card payment-total"><span>Total Payment</span><strong>RM <?= number_format((float)$summary['total_payment'], 2) ?></strong></article>
+        <article class="active-summary-card"><span>In Progress</span><strong><?= (int)$summary['in_progress'] ?></strong></article>
+        <article class="active-summary-card"><span>Ready</span><strong><?= (int)$summary['ready'] ?></strong></article>
+        <article class="active-summary-card"><span>Complete</span><strong><?= (int)$summary['complete'] ?></strong></article>
+      </section>
       <section class="active-list-card" aria-label="Active requests list">
         <form method="get" class="active-filter active-filter-two" action="<?= APP_BASE ?>/aktif.php">
           <div class="active-filter-search-row">
-            <div class="active-search"><label for="q">Search Requests</label>
-              <div class="active-search-field"><span aria-hidden="true">⌕</span><input id="q" type="search" name="q" value="<?= e($search) ?>" placeholder="Search UID, staff/student name or handler"></div>
+            <div class="active-search">
+              <div class="active-search-field"><span aria-hidden="true">⌕</span><input id="q" aria-label="Search active requests" type="search" name="q" value="<?= e($search) ?>" placeholder="UID, staff/student or handler"></div>
             </div>
-            <button class="active-search-btn" type="submit">Search</button>
+            <button class="active-search-btn icon-button" type="submit" aria-label="Search" title="Search">⌕</button>
           </div>
           <div class="active-filter-options-row">
             <div class="active-filter-status"><label for="status">Status</label><select id="status" name="status">
@@ -174,19 +197,13 @@ function page_url(int $page, string $q, string $status, string $date, string $so
                 <option value="in_progress" <?= $status === 'in_progress' ? 'selected' : '' ?>>In Progress</option>
                 <option value="ready" <?= $status === 'ready' ? 'selected' : '' ?>>Ready</option>
               </select></div>
-            <div class="active-filter-sort"><label for="sort">Susunan</label><select id="sort" name="sort">
-                <option value="status_first" <?= $sort === 'status_first' ? 'selected' : '' ?>>Keutamaan Status</option>
+            <div class="active-filter-sort"><label for="sort">Sort by</label><select id="sort" name="sort">
+                <option value="status_first" <?= $sort === 'status_first' ? 'selected' : '' ?>>Status priority</option>
                 <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Newest</option>
                 <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>Oldest</option>
               </select></div>
             <a class="active-clear" href="<?= APP_BASE ?>/aktif.php">Reset</a>
           </div>
-          <details class="active-advanced-filter" <?= $date !== '' ? 'open' : '' ?>>
-            <summary>Advanced Filter <?= $date !== '' ? '• Date selected' : '' ?><span aria-hidden="true" class="active-advanced-chevron"></span></summary>
-            <div class="active-advanced-content">
-              <div class="active-filter-date"><label for="date">Request Date</label><input type="date" id="date" name="date" value="<?= e($date) ?>"></div><button type="submit" class="active-search-btn">Apply Filter</button>
-            </div>
-          </details>
         </form>
         <div class="active-table-wrap">
           <table class="active-table">
@@ -202,7 +219,7 @@ function page_url(int $page, string $q, string $status, string $date, string $so
               </tr>
             </thead>
             <tbody>
-              <?php foreach ($rows as $r): ?><tr>
+      <?php foreach ($rows as $r): ?><tr>
                   <td data-label="UID"><span class="active-uid"><?= (int)$r['id'] ?></span></td>
                   <td data-label="Staff/Student Name"><strong class="active-person"><?= e($r['requester_name']) ?></strong><small class="active-subtext"><?= e($r['department_name']) ?></small></td>
                   <td data-label="Date"><span class="active-nowrap"><?= e(display_date($r['requested_at'])) ?></span></td>
@@ -210,10 +227,10 @@ function page_url(int $page, string $q, string $status, string $date, string $so
                   <td data-label="Cost"><span class="active-nowrap">RM <?= number_format((float)$r['estimated_cost'], 2) ?></span></td>
                   <td data-label="Handler"><?= e($r['handler_name']) ?></td>
                   <td data-label="Action" class="active-action-cell">
-                    <div class="active-action-controls"><button type="button" class="active-details-button details-trigger" data-id="<?= (int)$r['id'] ?>" aria-label="View details UID <?= (int)$r['id'] ?>">Details</button>
+                    <div class="active-action-controls"><button type="button" class="active-details-button details-trigger icon-button" data-id="<?= (int)$r['id'] ?>" title="View details" aria-label="View details UID <?= (int)$r['id'] ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
                       <details class="active-action-menu">
-                        <summary aria-label="Actions for UID <?= (int)$r['id'] ?>">Actions <span aria-hidden="true">⌄</span></summary>
-                        <div class="active-action-popover"><button type="button" class="edit-trigger" data-id="<?= (int)$r['id'] ?>">Edit Record</button><?php if ($r['status'] === 'in_progress'): ?><button type="button" class="ready-trigger" data-id="<?= (int)$r['id'] ?>" data-uid="UID #<?= (int)$r['id'] ?>">Mark as Ready</button><?php else: ?><a href="<?= APP_BASE ?>/payments/index.php?uid=<?= urlencode((string)$r['uid']) ?>">Complete ↗</a><?php endif; ?></div>
+                        <summary class="icon-button" title="Actions" aria-label="Actions for UID <?= (int)$r['id'] ?>">⋯</summary>
+                        <div class="active-action-popover"><button type="button" class="edit-trigger icon-button" title="Edit record" aria-label="Edit UID <?= (int)$r['id'] ?>" data-id="<?= (int)$r['id'] ?>">✎</button><?php if ($r['status'] === 'in_progress'): ?><button type="button" class="ready-trigger icon-button" data-id="<?= (int)$r['id'] ?>" data-uid="UID #<?= (int)$r['id'] ?>" title="Complete service" aria-label="Complete service UID <?= (int)$r['id'] ?>">✓</button><button type="button" class="return-trigger icon-button" data-id="<?= (int)$r['id'] ?>" data-uid="UID #<?= (int)$r['id'] ?>" title="Return to staff" aria-label="Return to staff UID <?= (int)$r['id'] ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-2"/><path d="M14 17h6v6"/></svg></button><?php elseif ($r['status'] === 'ready'): ?><button type="button" class="pay-trigger icon-button" title="Pay" aria-label="Pay UID #<?= (int)$r['id'] ?>" data-payment-url="<?= e(APP_BASE . '/payments/index.php?uid=' . urlencode((string)$r['uid']) . '&popup=1') ?>">＄</button><?php endif; ?><button type="button" class="delete-trigger icon-button danger" data-id="<?= (int)$r['id'] ?>" data-uid="UID #<?= (int)$r['id'] ?>" title="Delete request" aria-label="Delete UID <?= (int)$r['id'] ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6m4-6v6"/><path d="m5 7 1 14h12l1-14M9 7V4h6v3"/></svg></button></div>
                       </details>
                     </div>
                   </td>
@@ -225,10 +242,24 @@ function page_url(int $page, string $q, string $status, string $date, string $so
           </table>
         </div>
         <div class="active-pagination"><span><?= $total ? ($offset + 1) . '–' . ($offset + count($rows)) : '0' ?> of <?= $total ?> records</span>
-          <div><a class="<?= $page === 1 ? 'disabled' : '' ?>" <?= $page > 1 ? 'href="' . e(page_url($page - 1, $search, $status, $date, $sort)) . '"' : 'aria-disabled="true"' ?>>← Previous</a><span>Page <?= $page ?> / <?= $pages ?></span><a class="<?= $page === $pages ? 'disabled' : '' ?>" <?= $page < $pages ? 'href="' . e(page_url($page + 1, $search, $status, $date, $sort)) . '"' : 'aria-disabled="true"' ?>>Next →</a></div>
+          <div><a class="<?= $page === 1 ? 'disabled' : '' ?>" <?= $page > 1 ? 'href="' . e(page_url($page - 1, $search, $status, $sort)) . '"' : 'aria-disabled="true"' ?>>← Previous</a><span>Page <?= $page ?> / <?= $pages ?></span><a class="<?= $page === $pages ? 'disabled' : '' ?>" <?= $page < $pages ? 'href="' . e(page_url($page + 1, $search, $status, $sort)) . '"' : 'aria-disabled="true"' ?>>Next →</a></div>
         </div>
       </section>
     </main>
+    <dialog id="new-service-record" class="active-record-dialog" aria-labelledby="new-service-record-title">
+      <div class="active-record-dialog-head">
+        <h2 id="new-service-record-title">New Record</h2>
+        <button type="button" class="active-record-dialog-close" data-close-new-record aria-label="Close new record form">×</button>
+      </div>
+      <iframe id="service-record-frame" title="New Record form" src="<?= APP_BASE ?>/rekod.php?popup=1" height="720"></iframe>
+    </dialog>
+    <dialog id="payment-dialog" class="active-record-dialog" aria-labelledby="payment-dialog-title">
+      <div class="active-record-dialog-head">
+        <h2 id="payment-dialog-title">Pickup &amp; Payment</h2>
+        <button type="button" class="active-record-dialog-close" data-close-payment aria-label="Close payment form">×</button>
+      </div>
+      <iframe id="payment-frame" title="Pickup and payment form" src="about:blank" height="720"></iframe>
+    </dialog>
   </div>
   <?php foreach ($rows as $r): ?><template id="active-data-<?= (int)$r['id'] ?>">
       <div class="active-detail-layout">
@@ -257,7 +288,7 @@ function page_url(int $page, string $q, string $status, string $date, string $so
             <div><small>Serial Number</small><strong><?= e($r['device_serial'] ?: '—') ?></strong></div>
             <div><small>USM Asset No.</small><strong><?= e($r['asset_number'] ?: '—') ?></strong></div>
             <div><small>Accessories</small><strong><?= e(implode(', ', $r['accessories']) ?: '—') ?></strong></div>
-            <div><small>Device Condition</small><strong><?= e($r['device_condition'] ?: '—') ?></strong></div>
+            <div><small>Device Condition</small><strong><?= e(match ($r['device_condition'] ?? '') { 'unchecked' => 'Not Inspected', 'good' => 'Good', 'damaged' => 'Physical Damage', 'off' => 'Will Not Power On', default => '—' }) ?></strong></div>
             <div class="active-full"><small>Condition Notes</small>
               <p><?= nl2br(e($r['condition_notes'] ?: '—')) ?></p>
             </div>
@@ -274,10 +305,10 @@ function page_url(int $page, string $q, string $status, string $date, string $so
             <div class="active-full"><small>Service Details</small>
               <p><?= nl2br(e($r['service_details'])) ?></p>
             </div>
-            <?php foreach ($r['hardware'] as $i => $h): ?><div class="active-full"><small>Perkakasan <?= $i + 1 ?></small><strong><?= e($h['hardware_type']) ?> — <?= $h['work_type'] === 'replacement' ? 'Penukaran' : 'Pemasangan baharu' ?></strong>
-                <p>Model Lama: <?= e($h['old_model'] ?: '—') ?> | Model Baharu: <?= e($h['new_model']) ?></p>
-                <p>No. Siri Lama: <?= e($h['old_serial'] ?: '—') ?> | No. Siri Baharu: <?= e($h['new_serial'] ?: '—') ?></p>
-                <p>Catatan: <?= e($h['notes'] ?: '—') ?></p>
+            <?php foreach ($r['hardware'] as $i => $h): ?><div class="active-full"><small>Hardware <?= $i + 1 ?></small><strong><?= e($h['hardware_type']) ?> — <?= $h['work_type'] === 'replacement' ? 'Hardware replacement' : 'New installation' ?></strong>
+                <p>Old Model: <?= e($h['old_model'] ?: '—') ?> | New Model: <?= e($h['new_model']) ?></p>
+                <p>Old Serial No.: <?= e($h['old_serial'] ?: '—') ?> | New Serial No.: <?= e($h['new_serial'] ?: '—') ?></p>
+                <p>Notes: <?= e($h['notes'] ?: '—') ?></p>
               </div><?php endforeach; ?>
           </div>
         </section>
@@ -375,11 +406,29 @@ function page_url(int $page, string $q, string $status, string $date, string $so
   </dialog>
   <dialog id="ready-dialog" class="active-dialog active-confirm">
     <div class="active-dialog-head">
-      <h2>Confirm Ready Status</h2><button type="button" class="dialog-close" aria-label="Close">×</button>
+      <h2>Confirm Service Complete</h2><button type="button" class="dialog-close" aria-label="Close">×</button>
     </div>
-    <p>Are you sure service <strong id="ready-uid"></strong> is complete and ready?</p>
+    <p>Confirm service <strong id="ready-uid"></strong> is complete and ready for payment.</p>
     <form method="post" action="<?= APP_BASE ?>/aktif.php"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="action" value="ready"><input type="hidden" name="id" id="ready-id"><input type="hidden" name="return" value="<?= e($back) ?>">
-      <div class="active-dialog-foot"><button type="button" class="active-outline dialog-close">Cancel</button><button type="submit" class="active-primary">Yes, Mark as Ready</button></div>
+      <div class="active-dialog-foot"><button type="button" class="active-outline dialog-close">Cancel</button><button type="submit" class="active-primary">Complete Service</button></div>
+    </form>
+  </dialog>
+  <dialog id="return-dialog" class="active-dialog active-confirm">
+    <div class="active-dialog-head">
+      <h2>Confirm Device Return</h2><button type="button" class="dialog-close" aria-label="Close">×</button>
+    </div>
+    <p>Confirm that device <strong id="return-uid"></strong> cannot be repaired and will be returned to its staff member. This will add it to Reports as Return.</p>
+    <form method="post" action="<?= APP_BASE ?>/aktif.php"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="action" value="return"><input type="hidden" name="id" id="return-id"><input type="hidden" name="return" value="<?= e($back) ?>">
+      <div class="active-dialog-foot"><button type="button" class="active-outline dialog-close">Cancel</button><button type="submit" class="active-primary">Confirm Return</button></div>
+    </form>
+  </dialog>
+  <dialog id="delete-dialog" class="active-dialog active-confirm" aria-labelledby="delete-dialog-title">
+    <div class="active-dialog-head">
+      <h2 id="delete-dialog-title">Delete Active Request?</h2><button type="button" class="dialog-close" aria-label="Close">×</button>
+    </div>
+    <p>This permanently deletes <strong id="delete-uid"></strong> and its service details. This action cannot be undone.</p>
+    <form method="post" action="<?= APP_BASE ?>/aktif.php"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" id="delete-id"><input type="hidden" name="return" value="<?= e($back) ?>">
+      <div class="active-dialog-foot"><button type="button" class="active-outline dialog-close">Cancel</button><button type="submit" class="active-primary danger-confirm">Delete Request</button></div>
     </form>
   </dialog>
   <template id="hardware-row-template">
