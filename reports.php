@@ -383,19 +383,9 @@ if ($exportRequested && $error === '') {
                 </div>
 
 <div class="report-actions">
-<<<<<<< HEAD
-    <button type="submit" class="report-button active-search-btn icon-button" aria-label="Search report" title="Search report">
-        ⌕
-    </button>
-
-    <a href="<?= APP_BASE ?>/reports.php" class="report-reset icon-button" aria-label="Reset report" title="Reset report">
-        ↻
-    </a>
-=======
     <button type="submit" class="report-button active-search-btn report-search-icon" aria-label="View report" title="View report">⌕</button>
 
     <a href="<?= APP_BASE ?>/reports.php" class="report-reset report-refresh-icon" aria-label="Reset report filters" title="Reset report filters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4.9 9a7.5 7.5 0 0 1 12.6-2L20 12M4 17v-5h5"/><path d="M19.1 15a7.5 7.5 0 0 1-12.6 2L4 12"/></svg></a>
->>>>>>> 09f6b8a (done all)
 </div>
             </form>
 
