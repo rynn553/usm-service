@@ -157,11 +157,11 @@ function page_url(int $page, string $q, string $status, string $sort): string
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Active Requests | USM Service</title>
-  <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/app.css?v=20261203-active-report-polish">
-  <script src="<?= APP_BASE ?>/assets/js/app.js?v=20261203-active-report-polish" defer></script>
+  <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/app.css?v=20261203-active-ui6">
+  <script src="<?= APP_BASE ?>/assets/js/app.js?v=20261203-active-ui6" defer></script>
 </head>
 
-<body class="workspace active-page"><?php $activePage = 'active';
+<body class="workspace active-page amdi-type"><?php $activePage = 'active';
                                     require __DIR__ . '/includes/sidebar.php'; ?>
   <div class="active-area">
     <header class="active-header">
@@ -202,7 +202,7 @@ function page_url(int $page, string $q, string $status, string $sort): string
                 <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Newest</option>
                 <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>Oldest</option>
               </select></div>
-            <a class="active-clear" href="<?= APP_BASE ?>/aktif.php">Reset</a>
+            <a class="active-clear active-refresh" href="<?= APP_BASE ?>/aktif.php" title="Reset search and filters" aria-label="Reset search and filters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4.9 9a7.5 7.5 0 0 1 12.6-2L20 12M4 17v-5h5"/><path d="M19.1 15a7.5 7.5 0 0 1-12.6 2L4 12"/></svg></a>
           </div>
         </form>
         <div class="active-table-wrap">
