@@ -319,9 +319,9 @@ if ($exportRequested && $error === '') {
     <title>Reports | USM Services</title>
 
     <link rel="stylesheet"
-          href="<?= APP_BASE ?>/assets/css/app.css?v=20261203-active-report-polish">
+          href="<?= APP_BASE ?>/assets/css/app.css?v=20261203-report-ui2">
 
-    <script src="<?= APP_BASE ?>/assets/js/app.js?v=20261203-active-report-polish" defer></script>
+    <script src="<?= APP_BASE ?>/assets/js/app.js?v=20261203-report-ui2" defer></script>
 </head>
 
 <body class="workspace amdi-type">
@@ -383,6 +383,7 @@ if ($exportRequested && $error === '') {
                 </div>
 
 <div class="report-actions">
+<<<<<<< HEAD
     <button type="submit" class="report-button active-search-btn icon-button" aria-label="Search report" title="Search report">
         ⌕
     </button>
@@ -390,6 +391,11 @@ if ($exportRequested && $error === '') {
     <a href="<?= APP_BASE ?>/reports.php" class="report-reset icon-button" aria-label="Reset report" title="Reset report">
         ↻
     </a>
+=======
+    <button type="submit" class="report-button active-search-btn report-search-icon" aria-label="View report" title="View report">⌕</button>
+
+    <a href="<?= APP_BASE ?>/reports.php" class="report-reset report-refresh-icon" aria-label="Reset report filters" title="Reset report filters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4.9 9a7.5 7.5 0 0 1 12.6-2L20 12M4 17v-5h5"/><path d="M19.1 15a7.5 7.5 0 0 1-12.6 2L4 12"/></svg></a>
+>>>>>>> 09f6b8a (done all)
 </div>
             </form>
 
@@ -397,7 +403,7 @@ if ($exportRequested && $error === '') {
                 <p class="report-error" role="alert">
                     <?= e($error) ?>
                 </p>
-            <?php else: ?>
+            <?php endif; ?>
 <div class="report-period">
     <h2><?= e($periodLabel) ?></h2>
 
@@ -475,7 +481,7 @@ if ($exportRequested && $error === '') {
                                 <?php if (!$records): ?>
                                     <tr>
                                         <td colspan="9" class="report-empty">
-                                            No Pay or Return records found for this period.
+                                            <?= $error !== '' ? 'Report records could not be loaded.' : 'No Pay or Return records found for this period.' ?>
                                         </td>
                                     </tr>
                                 <?php endif; ?>
@@ -498,7 +504,6 @@ if ($exportRequested && $error === '') {
                         </table>
                     </div>
                 </section>
-            <?php endif; ?>
         </main>
     </div>
 </body>
