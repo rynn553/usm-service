@@ -19,7 +19,7 @@ try {
 } catch (PDOException $ex) {
     error_log('Service form lookup: ' . $ex->getMessage());
     http_response_code(503);
-    exit('Tidak dapat memuatkan pilihan borang. Sila semak sambungan pangkalan data.');
+    exit('Unable to load form options. Please check the database connection.');
 }
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $deviceData = [];
@@ -42,20 +42,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $old[$key] = is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : '';
     }
     if ($old['estimated_cost'] === '') $old['estimated_cost'] = '0.00'; // Kos kosong dianggap RM0.00
-    if (!valid_csrf()) $errors[] = 'Sesi borang tidak sah. Muat semula halaman.';
-    if ($old['requester_name'] === '' || mb_strlen($old['requester_name']) > 150) $errors[] = 'Nama staf/pelajar wajib diisi (maksimum 150 aksara).';
+    if (!valid_csrf()) $errors[] = 'Invalid form session. Please refresh the page.';
+    if ($old['requester_name'] === '' || mb_strlen($old['requester_name']) > 150) $errors[] = 'Staff/student name is required (maximum 150 characters).';
     $allowed = function (array $items, string $id): bool {
         if (!ctype_digit($id) || (int)$id < 1) return false;
         foreach ($items as $item) if ((int)$item['id'] === (int)$id) return true;
         return false;
     };
-    if (!$allowed($departments, $old['department_id'])) $errors[] = 'Sila pilih jabatan/pusat pengajian yang sah.';
-    if (!$allowed($types, $old['service_type_id'])) $errors[] = 'Sila pilih jenis perkhidmatan yang sah.';
-    if (mb_strlen($old['service_details']) > 5000) $errors[] = 'Butiran perkhidmatan terlalu panjang (maksimum 5000 aksara).';
-    if ($old['estimated_cost'] === '' || !preg_match('/^\d{1,8}(?:\.\d{1,2})?$/D', $old['estimated_cost']) || (float)$old['estimated_cost'] > 99999999.99) $errors[] = 'Masukkan kos yang sah (RM0.00 atau lebih).';
+    if (!$allowed($departments, $old['department_id'])) $errors[] = 'Please select a valid department/school.';
+    if (!$allowed($types, $old['service_type_id'])) $errors[] = 'Please select a valid service type.';
+    if (mb_strlen($old['service_details']) > 5000) $errors[] = 'Service details are too long (maximum 5000 characters).';
+    if ($old['estimated_cost'] === '' || !preg_match('/^\d{1,8}(?:\.\d{1,2})?$/D', $old['estimated_cost']) || (float)$old['estimated_cost'] > 99999999.99) $errors[] = 'Enter a valid cost (RM0.00 or above).';
     $when = DateTimeImmutable::createFromFormat('!Y-m-d', $old['requested_at']);
-    if (!$when || $when->format('Y-m-d') !== $old['requested_at']) $errors[] = 'Tarikh permintaan tidak sah.';
-    if (!$allowed($handlers, $old['handler_id'])) $errors[] = 'Sila pilih pengendali staf IT yang sah.';
+    if (!$when || $when->format('Y-m-d') !== $old['requested_at']) $errors[] = 'Invalid request date.';
+    if (!$allowed($handlers, $old['handler_id'])) $errors[] = 'Please select a valid IT staff handler.';
     if (!$errors) {
         try {
             // Serialize UID allocation across simultaneous service submissions.
@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $lockStmt = $pdo->prepare('SELECT GET_LOCK(:lock_name, 10)');
             $lockStmt->execute(['lock_name' => $lockName]);
             if ((int)$lockStmt->fetchColumn() !== 1) {
-                throw new RuntimeException('Tidak dapat mengunci penjana UID. Sila cuba lagi.');
+                throw new RuntimeException('Unable to lock the UID generator. Please try again.');
             }
             $uidLockHeld = true;
             $maxUid = $pdo->query("SELECT COALESCE(MAX(CAST(uid AS UNSIGNED)), 0) FROM service_requests WHERE uid REGEXP '^[0-9]+$'")->fetchColumn();
@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Throwable $ex) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             error_log('Create service failed: ' . $ex->getMessage());
-            $errors[] = 'Rekod tidak dapat disimpan. Sila cuba lagi atau hubungi penyelenggara.';
+            $errors[] = 'The record could not be saved. Please try again or contact the administrator.';
         } finally {
             if (!empty($uidLockHeld)) {
                 try {
@@ -106,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Rekod Perkhidmatan | e-Servis Digital@PKTAAB</title>
+    <title>Service Record | e-Servis Digital@PKTAAB</title>
     <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/style.css?v=20261027-font-fix2">
     <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/sidebar.css">
     <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/record-service.css">
@@ -437,89 +437,89 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <header class="record-header">
             <div>
                 
-                <h1>Rekod Perkhidmatan</h1>
+                <h1>Service Record</h1>
             </div>
-            <form action="<?= APP_BASE ?>/logout.php" method="post"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><button class="record-logout" type="submit">Log Keluar ↗</button></form>
+            <form action="<?= APP_BASE ?>/logout.php" method="post"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><button class="record-logout" type="submit">Log Out ↗</button></form>
         </header>
         <main class="record-main" id="main-content" tabindex="-1">
-            <?php if ($errors): ?><div class="record-errors" role="alert"><strong>Sila semak borang:</strong>
+            <?php if ($errors): ?><div class="record-errors" role="alert"><strong>Please check the form:</strong>
                     <ul><?php foreach ($errors as $error): ?><li><?= e($error) ?></li><?php endforeach; ?></ul>
                 </div><?php endif; ?>
             <section class="record-card stepper-card">
 
-                <nav class="service-stepper" aria-label="Langkah rekod perkhidmatan">
-                    <button type="button" class="stepper-item is-active" data-step-target="0" aria-current="step"><span class="stepper-dot">1</span><span class="stepper-label">Pemohon</span></button>
+                <nav class="service-stepper" aria-label="Service record steps">
+                    <button type="button" class="stepper-item is-active" data-step-target="0" aria-current="step"><span class="stepper-dot">1</span><span class="stepper-label">Applicant</span></button>
                     <span class="stepper-line" aria-hidden="true"></span>
-                    <button type="button" class="stepper-item" data-step-target="1"><span class="stepper-dot">2</span><span class="stepper-label">Peranti</span></button>
+                    <button type="button" class="stepper-item" data-step-target="1"><span class="stepper-dot">2</span><span class="stepper-label">Device</span></button>
                     <span class="stepper-line" aria-hidden="true"></span>
-                    <button type="button" class="stepper-item" data-step-target="2"><span class="stepper-dot">3</span><span class="stepper-label">Perkhidmatan</span></button>
+                    <button type="button" class="stepper-item" data-step-target="2"><span class="stepper-dot">3</span><span class="stepper-label">Service</span></button>
                 </nav>
                 <form method="post" action="<?= APP_BASE ?>/rekod.php" class="record-form" id="service-wizard" novalidate><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                     <section class="wizard-panel" data-step="0">
                         <div class="record-section-heading"><span>01</span>
-                            <h3>Maklumat Pemohon</h3>
+                            <h3>Applicant Information</h3>
                         </div>
                         <div class="record-grid">
-                            <div><label for="requester_name">Nama Staf/Pelajar *</label><input id="requester_name" name="requester_name" maxlength="150" required value="<?= e($old['requester_name']) ?>"></div>
-                            <div class="department-field"><label id="department-label" for="department-search">Jabatan/Pusat Pengajian *</label>
+                            <div><label for="requester_name">Staff/Student Name *</label><input id="requester_name" name="requester_name" maxlength="150" required value="<?= e($old['requester_name']) ?>"></div>
+                            <div class="department-field"><label id="department-label" for="department-search">Department/School *</label>
                                 <div class="department-picker" id="department-picker">
-                                    <button type="button" class="department-trigger" id="department-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="department-label department-trigger"><span id="department-selected">Pilih jabatan/pusat pengajian</span><span class="department-chevron" aria-hidden="true"></span></button>
+                                    <button type="button" class="department-trigger" id="department-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="department-label department-trigger"><span id="department-selected">Select department/school</span><span class="department-chevron" aria-hidden="true"></span></button>
                                     <div class="department-popover" id="department-popover" hidden>
-                                        <input id="department-search" type="search" autocomplete="off" placeholder="Cari jabatan/pusat pengajian..." aria-label="Cari jabatan/pusat pengajian">
-                                        <div class="department-options" id="department-options" role="listbox" aria-label="Senarai jabatan/pusat pengajian"></div>
-                                        <p class="department-empty" id="department-empty" hidden>Tiada jabatan ditemui.</p>
+                                        <input id="department-search" type="search" autocomplete="off" placeholder="Search department/school..." aria-label="Search department/school">
+                                        <div class="department-options" id="department-options" role="listbox" aria-label="Department/school list"></div>
+                                        <p class="department-empty" id="department-empty" hidden>No departments found.</p>
                                     </div>
                                     <select id="department_id" name="department_id" class="department-native" tabindex="-1" aria-hidden="true">
-                                        <option value="">Pilih jabatan/pusat pengajian</option><?php foreach ($departments as $item): ?><option value="<?= (int)$item['id'] ?>" <?= (string)$item['id'] === $old['department_id'] ? 'selected' : '' ?>><?= e($item['name']) ?></option><?php endforeach; ?>
+                                        <option value="">Select department/school</option><?php foreach ($departments as $item): ?><option value="<?= (int)$item['id'] ?>" <?= (string)$item['id'] === $old['department_id'] ? 'selected' : '' ?>><?= e($item['name']) ?></option><?php endforeach; ?>
                                     </select>
                                 </div>
                             </div>
-                            <div><label for="requester_phone">No. Telefon (Pilihan)</label><input id="requester_phone" name="requester_phone" maxlength="30" value="<?= e($deviceData['requester_phone'] ?? '') ?>"></div>
-                            <div><label for="requester_email">Emel (Pilihan)</label><input type="email" id="requester_email" name="requester_email" maxlength="190" value="<?= e($deviceData['requester_email'] ?? '') ?>"></div>
+                            <div><label for="requester_phone">Phone No. (Optional)</label><input id="requester_phone" name="requester_phone" maxlength="30" value="<?= e($deviceData['requester_phone'] ?? '') ?>"></div>
+                            <div><label for="requester_email">Email (Optional)</label><input type="email" id="requester_email" name="requester_email" maxlength="190" value="<?= e($deviceData['requester_email'] ?? '') ?>"></div>
                         </div>
                     </section>
                     <section class="wizard-panel" data-step="1" hidden>
                         <div class="record-section-heading"><span>02</span>
-                            <h3>Maklumat Peranti</h3>
+                            <h3>Device Information</h3>
                         </div>
                         <div class="record-grid device-grid">
-                            <div><label>Pemilikan Peranti *</label><select name="device_ownership" data-ownership required>
-                                    <option value="usm">Aset USM</option>
-                                    <option value="personal">Peribadi</option>
+                            <div><label>Device Ownership *</label><select name="device_ownership" data-ownership required>
+                                    <option value="usm">USM Asset</option>
+                                    <option value="personal">Personal</option>
                                 </select></div>
-                            <div><label>Jenis Peranti *</label><select name="device_type" data-device-type required>
-                                    <option value="">Pilih jenis</option>
+                            <div><label>Device Type *</label><select name="device_type" data-device-type required>
+                                    <option value="">Select type</option>
                                     <option value="Laptop">Laptop</option>
                                     <option value="Desktop">Desktop</option>
                                     <option value="Printer">Printer</option>
-                                    <option value="Other">Lain-lain</option>
+                                    <option value="Other">Other</option>
                                 </select></div>
-                            <div data-other-device hidden><label>Nyatakan Jenis Peranti *</label><input name="device_type_other" maxlength="100"></div>
-                            <div><label>Jenama *</label><input name="device_brand" maxlength="120" required></div>
+                            <div data-other-device hidden><label>Specify Device Type *</label><input name="device_type_other" maxlength="100"></div>
+                            <div><label>Brand *</label><input name="device_brand" maxlength="120" required></div>
                             <div><label>Model *</label><input name="device_model" maxlength="150" required></div>
-                            <div><label>Serial Number (Jika ada)</label><input name="device_serial" maxlength="150"></div>
-                            <div data-asset-field><label>No. Aset USM (Jika ada)</label><input name="asset_number" maxlength="150"></div>
-                            <div class="record-full"><label>Aksesori Diterima (Pilihan)</label>
-                                <div class="device-accessories"><label><input type="checkbox" name="accessories[]" value="Charger"> Charger</label><label><input type="checkbox" name="accessories[]" value="Mouse"> Mouse</label><label><input type="checkbox" name="accessories[]" value="Beg Laptop"> Beg Laptop</label><label><input type="checkbox" name="accessories[]" value="Lain-lain" data-other-accessory> Lain-lain</label></div><input name="accessory_other" data-accessory-other maxlength="255" placeholder="Nyatakan aksesori lain" hidden>
+                            <div><label>Serial Number (If available)</label><input name="device_serial" maxlength="150"></div>
+                            <div data-asset-field><label>USM Asset No. (If available)</label><input name="asset_number" maxlength="150"></div>
+                            <div class="record-full"><label>Accessories Received (Optional)</label>
+                                <div class="device-accessories"><label><input type="checkbox" name="accessories[]" value="Charger"> Charger</label><label><input type="checkbox" name="accessories[]" value="Mouse"> Mouse</label><label><input type="checkbox" name="accessories[]" value="Laptop Bag"> Laptop Bag</label><label><input type="checkbox" name="accessories[]" value="Other" data-other-accessory> Other</label></div><input name="accessory_other" data-accessory-other maxlength="255" placeholder="Specify other accessory" hidden>
                             </div>
-                            <div><label>Keadaan Peranti</label><select name="device_condition">
-                                    <option value="unchecked">Tidak Diperiksa</option>
-                                    <option value="good">Baik</option>
-                                    <option value="damaged">Kerosakan Fizikal</option>
-                                    <option value="off">Tidak Dapat Dihidupkan</option>
+                            <div><label>Device Condition</label><select name="device_condition">
+                                    <option value="unchecked">Not Checked</option>
+                                    <option value="good">Good</option>
+                                    <option value="damaged">Physical Damage</option>
+                                    <option value="off">Unable to Power On</option>
                                 </select></div>
-                            <div><label>Catatan Keadaan (Pilihan)</label><textarea name="condition_notes" maxlength="1000" rows="2"></textarea></div>
+                            <div><label>Condition Notes (Optional)</label><textarea name="condition_notes" maxlength="1000" rows="2"></textarea></div>
                         </div>
                     </section>
                     <section class="wizard-panel" data-step="2" hidden>
                         <div class="record-section-heading"><span>03</span>
-                            <h3>Maklumat Perkhidmatan</h3>
+                            <h3>Service Information</h3>
                         </div>
                         <div class="record-grid">
-                            <div class="record-full"><label>Jenis Perkhidmatan *</label><?php /* Include inside a form. Set $multiPrefix to 'edit-' for edit dialog. */ ?>
+                            <div class="record-full"><label>Service Type *</label><?php /* Include inside a form. Set $multiPrefix to 'edit-' for edit dialog. */ ?>
                                 <div class="service-multi" data-service-multi data-hardware-id="<?= (int)($hardwareTypeId ?? 0) ?>">
                                     <details>
-                                        <summary data-service-summary>Pilih jenis perkhidmatan</summary>
+                                        <summary data-service-summary>Select service type</summary>
                                         <div class="service-options">
                                             <?php foreach ($types as $type): ?>
                                                 <label><input type="checkbox" data-service-check data-label="<?= e($type['name']) ?>" name="service_type_ids[]" value="<?= (int)$type['id'] ?>" <?= in_array((int)$type['id'], $selectedTypeIds ?? [], true) ? 'checked' : '' ?>><?= e($type['name']) ?></label>
@@ -527,30 +527,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         </div>
                                     </details>
                                     <section class="hardware-section" data-hardware-section hidden>
-                                        <h3>Maklumat Penukaran/Pemasangan Perkakasan</h3>
+                                        <h3>Hardware Replacement/Installation Information</h3>
                                         <div data-hardware-list></div>
-                                        <button type="button" data-add-hardware>+ Tambah Perkakasan</button>
+                                        <button type="button" data-add-hardware>+ Add Hardware</button>
                                     </section>
                                 </div>
                             </div>
-                            <div class="record-full"><label for="service_details">Butiran Jenis Perkhidmatan (Pilihan)</label><textarea id="service_details" name="service_details" rows="4" maxlength="5000"><?= e($old['service_details']) ?></textarea></div>
-                            <div><label for="estimated_cost">Kos (RM) *</label><input id="estimated_cost" name="estimated_cost" type="number" min="0" max="99999999.99" step="0.01" value="<?= e($old['estimated_cost']) ?>" required></div>
-                            <div><label for="requested_at">Tarikh Permintaan *</label><input id="requested_at" name="requested_at" type="date" value="<?= e($old['requested_at']) ?>" required></div>
-                            <div class="record-full"><label for="handler_id">Nama Pengendali Staf IT *</label><select id="handler_id" name="handler_id" required>
-                                    <option value="">Pilih pengendali staf IT</option><?php foreach ($handlers as $item): ?><option value="<?= (int)$item['id'] ?>" <?= (string)$item['id'] === $old['handler_id'] ? 'selected' : '' ?>><?= e($item['name']) ?></option><?php endforeach; ?>
+                            <div class="record-full"><label for="service_details">Service Type Details (Optional)</label><textarea id="service_details" name="service_details" rows="4" maxlength="5000"><?= e($old['service_details']) ?></textarea></div>
+                            <div><label for="estimated_cost">Cost (RM) *</label><input id="estimated_cost" name="estimated_cost" type="number" min="0" max="99999999.99" step="0.01" value="<?= e($old['estimated_cost']) ?>" required></div>
+                            <div><label for="requested_at">Request Date *</label><input id="requested_at" name="requested_at" type="date" value="<?= e($old['requested_at']) ?>" required></div>
+                            <div class="record-full"><label for="handler_id">IT Staff Handler Name *</label><select id="handler_id" name="handler_id" required>
+                                    <option value="">Select IT staff handler</option><?php foreach ($handlers as $item): ?><option value="<?= (int)$item['id'] ?>" <?= (string)$item['id'] === $old['handler_id'] ? 'selected' : '' ?>><?= e($item['name']) ?></option><?php endforeach; ?>
                                 </select></div>
                         </div>
                     </section>
                     <div class="wizard-review" id="wizard-review" hidden aria-live="polite">
-                        <h3>Semak Butiran</h3>
-                        <p>Pastikan semua maklumat betul sebelum simpan.</p>
+                        <h3>Review Details</h3>
+                        <p>Ensure all information is correct before saving.</p>
                         <div id="wizard-review-content"></div>
                     </div>
                     <div class="record-actions wizard-actions">
-                        <a href="<?= APP_BASE ?>/home.php" class="wizard-cancel">Batal</a>
-                        <button type="button" class="wizard-back" id="wizard-back" hidden>← Kembali</button>
-                        <button type="button" class="wizard-next" id="wizard-next">Seterusnya →</button>
-                        <button type="submit" class="wizard-submit" id="wizard-submit" hidden>Simpan Rekod ✓</button>
+                        <a href="<?= APP_BASE ?>/home.php" class="wizard-cancel">Cancel</a>
+                        <button type="button" class="wizard-back" id="wizard-back" hidden>← Back</button>
+                        <button type="button" class="wizard-next" id="wizard-next">Next →</button>
+                        <button type="submit" class="wizard-submit" id="wizard-submit" hidden>Save Record ✓</button>
                     </div>
                 </form>
             </section>
@@ -558,19 +558,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div><template id="hardware-row-template">
         <div class="hardware-row">
             <div class="hardware-grid">
-                <div><label>Jenis Kerja *</label><select data-field="work_type" required>
-                        <option value="replacement">Penukaran perkakasan</option>
-                        <option value="installation">Pemasangan baharu</option>
+                <div><label>Work Type *</label><select data-field="work_type" required>
+                        <option value="replacement">Hardware replacement</option>
+                        <option value="installation">New installation</option>
                     </select></div>
-                <div><label>Jenis Perkakasan *</label><input data-field="hardware_type" maxlength="120" required></div>
+                <div><label>Hardware Type *</label><input data-field="hardware_type" maxlength="120" required></div>
                 <div data-old-fields style="display:contents">
-                    <div><label>Model Lama</label><input data-field="old_model" maxlength="255"></div>
-                    <div><label>No. Siri Lama</label><input data-field="old_serial" maxlength="150"></div>
+                    <div><label>Old Model</label><input data-field="old_model" maxlength="255"></div>
+                    <div><label>Old Serial No.</label><input data-field="old_serial" maxlength="150"></div>
                 </div>
-                <div><label>Model Baharu *</label><input data-field="new_model" maxlength="255" required></div>
-                <div><label>No. Siri Baharu</label><input data-field="new_serial" maxlength="150"></div>
-                <div style="grid-column:1/-1"><label>Catatan</label><textarea data-field="notes" maxlength="1000" rows="2"></textarea></div>
-            </div><button type="button" data-remove-hardware>Buang Perkakasan</button>
+                <div><label>New Model *</label><input data-field="new_model" maxlength="255" required></div>
+                <div><label>New Serial No.</label><input data-field="new_serial" maxlength="150"></div>
+                <div style="grid-column:1/-1"><label>Notes</label><textarea data-field="notes" maxlength="1000" rows="2"></textarea></div>
+            </div><button type="button" data-remove-hardware>Remove Hardware</button>
         </div>
     </template>
     <script>
@@ -620,7 +620,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 const empty = document.getElementById('department-empty');
                 const options = Array.from(native.options).filter(opt => opt.value);
                 const sync = () => {
-                    selected.textContent = native.selectedOptions[0]?.value ? native.selectedOptions[0].textContent.trim() : 'Pilih jabatan/pusat pengajian';
+                    selected.textContent = native.selectedOptions[0]?.value ? native.selectedOptions[0].textContent.trim() : 'Select department/school';
                     trigger.dataset.empty = native.value ? 'false' : 'true';
                 };
                 const close = () => {popover.hidden = true;trigger.setAttribute('aria-expanded','false');};
@@ -668,7 +668,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (step === 0 && !document.getElementById('department_id').value) {
                     document.getElementById('department-trigger').focus();
                     document.getElementById('department-trigger').click();
-                    alert('Sila pilih jabatan/pusat pengajian.');
+                    alert('Please select a department/school.');
                     return false;
                 }
                 if (step === 2 && costInput && costInput.value.trim() === '') costInput.value = '0.00';
@@ -689,7 +689,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             behavior: 'smooth',
                             block: 'center'
                         });
-                        alert('Sila pilih sekurang-kurangnya satu jenis perkhidmatan.');
+                        alert('Please select at least one service type.');
                         return false;
                     }
                 }
@@ -709,11 +709,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     el.querySelector('.stepper-dot').textContent = summary || i < n ? '✓' : String(i + 1);
                 });
                 document.querySelectorAll('.stepper-line').forEach((line, i) => line.classList.toggle('is-done', summary || i < n));
-                if (counter) counter.textContent = summary ? 'Semak Butiran' : 'Langkah ' + (n + 1) + ' / 3';
+                if (counter) counter.textContent = summary ? 'Review Details' : 'Step ' + (n + 1) + ' / 3';
                 back.hidden = !summary && n === 0;
                 next.hidden = summary;
                 submit.hidden = !summary;
-                next.textContent = n === 2 ? 'Semak Butiran →' : 'Seterusnya →';
+                next.textContent = n === 2 ? 'Review Details →' : 'Next →';
                 document.querySelector('.stepper-card').scrollIntoView({
                     block: 'start',
                     behavior: 'smooth'
@@ -728,28 +728,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             function buildReview() {
                 reviewContent.replaceChildren();
-                const sections = ['Maklumat Pemohon', 'Maklumat Peranti', 'Maklumat Perkhidmatan'];
+                const sections = ['Applicant Information', 'Device Information', 'Service Information'];
                 const labelOverrides = {
-                    device_ownership: 'Pemilikan Peranti',
-                    device_type: 'Jenis Peranti',
-                    device_type_other: 'Jenis Peranti (Lain-lain)',
-                    device_brand: 'Jenama',
+                    device_ownership: 'Device Ownership',
+                    device_type: 'Device Type',
+                    device_type_other: 'Device Type (Other)',
+                    device_brand: 'Brand',
                     device_model: 'Model',
                     device_serial: 'Serial Number',
                     asset_number: 'No. Aset USM',
-                    accessories: 'Aksesori Diterima',
-                    accessory_other: 'Aksesori Lain-lain',
-                    device_condition: 'Keadaan Peranti',
-                    condition_notes: 'Catatan Keadaan',
-                    service_type_ids: 'Jenis Perkhidmatan',
-                    requester_name: 'Nama Staf/Pelajar',
-                    department_id: 'Jabatan/Pusat Pengajian',
+                    accessories: 'Accessories Received',
+                    accessory_other: 'Other Accessories',
+                    device_condition: 'Device Condition',
+                    condition_notes: 'Condition Notes',
+                    service_type_ids: 'Service Type',
+                    requester_name: 'Staff/Student Name',
+                    department_id: 'Department/School',
                     requester_phone: 'No. Telefon',
                     requester_email: 'Emel',
-                    service_details: 'Butiran Jenis Perkhidmatan',
-                    estimated_cost: 'Kos (RM)',
-                    requested_at: 'Tarikh Permintaan',
-                    handler_id: 'Nama Pengendali Staf IT'
+                    service_details: 'Service Type Details',
+                    estimated_cost: 'Cost (RM)',
+                    requested_at: 'Request Date',
+                    handler_id: 'IT Staff Handler Name'
                 };
                 panels.forEach((panel, i) => {
                     const group = document.createElement('section');

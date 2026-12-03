@@ -141,7 +141,7 @@ function page_url(int $page, string $q, string $status, string $date, string $so
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Permintaan Aktif | Perkhidmatan USM</title>
+  <title>Active Requests | USM Services</title>
   <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/style.css?v=20261027-filter-clean">
   <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/sidebar.css">
   <script src="<?= APP_BASE ?>/assets/js/sidebar.js" defer></script>
@@ -153,38 +153,38 @@ function page_url(int $page, string $q, string $status, string $date, string $so
   <div class="active-area">
     <header class="active-header">
       <div>
-        <h1>Permintaan Aktif</h1>
+        <h1>Active Requests</h1>
       </div>
-      <form action="<?= APP_BASE ?>/logout.php" method="post"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><button class="active-logout" type="submit">Log Keluar ↗</button></form>
+      <form action="<?= APP_BASE ?>/logout.php" method="post"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><button class="active-logout" type="submit">Log Out ↗</button></form>
     </header>
     <main id="main-content" class="active-main" tabindex="-1">
       <?php if ($flash): ?><div class="active-alert <?= $flash[0] === 'success' ? 'success' : 'error' ?>" role="status"><?= e($flash[1]) ?></div><?php endif; ?>
       <?php if ($created): ?><div class="active-alert success" role="status">Rekod baharu berjaya disimpan. Rujukan: <strong><?= e((string)$created) ?></strong></div><?php endif; ?>
-      <section class="active-list-card" aria-label="Senarai permintaan aktif">
+      <section class="active-list-card" aria-label="Active requests list">
         <form method="get" class="active-filter active-filter-two" action="<?= APP_BASE ?>/aktif.php">
           <div class="active-filter-search-row">
-            <div class="active-search"><label for="q">Cari Permintaan</label>
-              <div class="active-search-field"><span aria-hidden="true">⌕</span><input id="q" type="search" name="q" value="<?= e($search) ?>" placeholder="Cari UID, nama staf/pelajar atau pengendali"></div>
+            <div class="active-search"><label for="q">Search Requests</label>
+              <div class="active-search-field"><span aria-hidden="true">⌕</span><input id="q" type="search" name="q" value="<?= e($search) ?>" placeholder="Search UID, staff/student name or handler"></div>
             </div>
-            <button class="active-search-btn" type="submit">Cari</button>
+            <button class="active-search-btn" type="submit">Search</button>
           </div>
           <div class="active-filter-options-row">
             <div class="active-filter-status"><label for="status">Status</label><select id="status" name="status">
-                <option value="all">Semua Status</option>
+                <option value="all">All Statuses</option>
                 <option value="in_progress" <?= $status === 'in_progress' ? 'selected' : '' ?>>In Progress</option>
                 <option value="ready" <?= $status === 'ready' ? 'selected' : '' ?>>Ready</option>
               </select></div>
             <div class="active-filter-sort"><label for="sort">Susunan</label><select id="sort" name="sort">
                 <option value="status_first" <?= $sort === 'status_first' ? 'selected' : '' ?>>Keutamaan Status</option>
-                <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Terbaharu</option>
-                <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>Terlama</option>
+                <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Newest</option>
+                <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>Oldest</option>
               </select></div>
             <a class="active-clear" href="<?= APP_BASE ?>/aktif.php">Reset</a>
           </div>
           <details class="active-advanced-filter" <?= $date !== '' ? 'open' : '' ?>>
-            <summary>Filter Lanjutan <?= $date !== '' ? '• Tarikh dipilih' : '' ?><span aria-hidden="true" class="active-advanced-chevron"></span></summary>
+            <summary>Advanced Filter <?= $date !== '' ? '• Date selected' : '' ?><span aria-hidden="true" class="active-advanced-chevron"></span></summary>
             <div class="active-advanced-content">
-              <div class="active-filter-date"><label for="date">Tarikh Permintaan</label><input type="date" id="date" name="date" value="<?= e($date) ?>"></div><button type="submit" class="active-search-btn">Terapkan Filter</button>
+              <div class="active-filter-date"><label for="date">Request Date</label><input type="date" id="date" name="date" value="<?= e($date) ?>"></div><button type="submit" class="active-search-btn">Apply Filter</button>
             </div>
           </details>
         </form>
@@ -193,39 +193,39 @@ function page_url(int $page, string $q, string $status, string $date, string $so
             <thead>
               <tr>
                 <th>UID</th>
-                <th>NAMA STAF/PELAJAR</th>
-                <th>TARIKH</th>
+                <th>STAFF/STUDENT NAME</th>
+                <th>DATE</th>
                 <th>STATUS</th>
-                <th>KOS</th>
-                <th>PENGENDALI</th>
-                <th class="active-action-head">TINDAKAN</th>
+                <th>COST</th>
+                <th>HANDLER</th>
+                <th class="active-action-head">ACTION</th>
               </tr>
             </thead>
             <tbody>
               <?php foreach ($rows as $r): ?><tr>
                   <td data-label="UID"><span class="active-uid"><?= (int)$r['id'] ?></span></td>
-                  <td data-label="Nama Staf/Pelajar"><strong class="active-person"><?= e($r['requester_name']) ?></strong><small class="active-subtext"><?= e($r['department_name']) ?></small></td>
-                  <td data-label="Tarikh"><span class="active-nowrap"><?= e(display_date($r['requested_at'])) ?></span></td>
+                  <td data-label="Staff/Student Name"><strong class="active-person"><?= e($r['requester_name']) ?></strong><small class="active-subtext"><?= e($r['department_name']) ?></small></td>
+                  <td data-label="Date"><span class="active-nowrap"><?= e(display_date($r['requested_at'])) ?></span></td>
                   <td data-label="Status"><span class="active-badge <?= $r['status'] === 'ready' ? 'ready' : 'progress' ?>"><?= $r['status'] === 'ready' ? 'Ready' : 'In Progress' ?></span></td>
-                  <td data-label="Kos"><span class="active-nowrap">RM <?= number_format((float)$r['estimated_cost'], 2) ?></span></td>
-                  <td data-label="Pengendali"><?= e($r['handler_name']) ?></td>
-                  <td data-label="Tindakan" class="active-action-cell">
-                    <div class="active-action-controls"><button type="button" class="active-details-button details-trigger" data-id="<?= (int)$r['id'] ?>" aria-label="Lihat butiran UID <?= (int)$r['id'] ?>">Butiran</button>
+                  <td data-label="Cost"><span class="active-nowrap">RM <?= number_format((float)$r['estimated_cost'], 2) ?></span></td>
+                  <td data-label="Handler"><?= e($r['handler_name']) ?></td>
+                  <td data-label="Action" class="active-action-cell">
+                    <div class="active-action-controls"><button type="button" class="active-details-button details-trigger" data-id="<?= (int)$r['id'] ?>" aria-label="View details UID <?= (int)$r['id'] ?>">Details</button>
                       <details class="active-action-menu">
-                        <summary aria-label="Tindakan untuk UID <?= (int)$r['id'] ?>">Tindakan <span aria-hidden="true">⌄</span></summary>
-                        <div class="active-action-popover"><button type="button" class="edit-trigger" data-id="<?= (int)$r['id'] ?>">Edit Rekod</button><?php if ($r['status'] === 'in_progress'): ?><button type="button" class="ready-trigger" data-id="<?= (int)$r['id'] ?>" data-uid="UID #<?= (int)$r['id'] ?>">Tandakan Ready</button><?php else: ?><a href="<?= APP_BASE ?>/payments/index.php?uid=<?= urlencode((string)$r['uid']) ?>">Complete ↗</a><?php endif; ?></div>
+                        <summary aria-label="Actions for UID <?= (int)$r['id'] ?>">Actions <span aria-hidden="true">⌄</span></summary>
+                        <div class="active-action-popover"><button type="button" class="edit-trigger" data-id="<?= (int)$r['id'] ?>">Edit Record</button><?php if ($r['status'] === 'in_progress'): ?><button type="button" class="ready-trigger" data-id="<?= (int)$r['id'] ?>" data-uid="UID #<?= (int)$r['id'] ?>">Mark as Ready</button><?php else: ?><a href="<?= APP_BASE ?>/payments/index.php?uid=<?= urlencode((string)$r['uid']) ?>">Complete ↗</a><?php endif; ?></div>
                       </details>
                     </div>
                   </td>
                 </tr><?php endforeach; ?>
               <?php if (!$rows): ?><tr>
-                  <td colspan="7" class="active-empty"><strong>Tiada permintaan dijumpai</strong><span>Cuba ubah carian atau filter yang dipilih.</span></td>
+                  <td colspan="7" class="active-empty"><strong>No requests found</strong><span>Try changing your search or selected filter.</span></td>
                 </tr><?php endif; ?>
             </tbody>
           </table>
         </div>
-        <div class="active-pagination"><span><?= $total ? ($offset + 1) . '–' . ($offset + count($rows)) : '0' ?> daripada <?= $total ?> rekod</span>
-          <div><a class="<?= $page === 1 ? 'disabled' : '' ?>" <?= $page > 1 ? 'href="' . e(page_url($page - 1, $search, $status, $date, $sort)) . '"' : 'aria-disabled="true"' ?>>← Sebelumnya</a><span>Halaman <?= $page ?> / <?= $pages ?></span><a class="<?= $page === $pages ? 'disabled' : '' ?>" <?= $page < $pages ? 'href="' . e(page_url($page + 1, $search, $status, $date, $sort)) . '"' : 'aria-disabled="true"' ?>>Seterusnya →</a></div>
+        <div class="active-pagination"><span><?= $total ? ($offset + 1) . '–' . ($offset + count($rows)) : '0' ?> of <?= $total ?> records</span>
+          <div><a class="<?= $page === 1 ? 'disabled' : '' ?>" <?= $page > 1 ? 'href="' . e(page_url($page - 1, $search, $status, $date, $sort)) . '"' : 'aria-disabled="true"' ?>>← Previous</a><span>Page <?= $page ?> / <?= $pages ?></span><a class="<?= $page === $pages ? 'disabled' : '' ?>" <?= $page < $pages ? 'href="' . e(page_url($page + 1, $search, $status, $date, $sort)) . '"' : 'aria-disabled="true"' ?>>Next →</a></div>
         </div>
       </section>
     </main>
@@ -233,45 +233,45 @@ function page_url(int $page, string $q, string $status, string $date, string $so
   <?php foreach ($rows as $r): ?><template id="active-data-<?= (int)$r['id'] ?>">
       <div class="active-detail-layout">
         <section class="active-detail-section">
-          <h3><span class="active-section-icon" aria-hidden="true">#</span> Ringkasan Permintaan</h3>
+          <h3><span class="active-section-icon" aria-hidden="true">#</span> Request Summary</h3>
           <div class="active-detail-grid">
             <div><small>UID</small><strong><?= (int)$r['id'] ?></strong></div>
             <div><small>Status</small><strong><?= $r['status'] === 'ready' ? 'Ready' : 'In Progress' ?></strong></div>
           </div>
         </section>
         <section class="active-detail-section">
-          <h3><span class="active-section-icon" aria-hidden="true">01</span> Maklumat Pemohon</h3>
+          <h3><span class="active-section-icon" aria-hidden="true">01</span> Applicant Information</h3>
           <div class="active-detail-grid">
-            <div><small>Nama Staf/Pelajar</small><strong><?= e($r['requester_name']) ?></strong></div>
-            <div><small>Jabatan/Pusat Pengajian</small><strong><?= e($r['department_name']) ?></strong></div>
-            <div><small>Telefon</small><strong><?= e($r['requester_phone'] ?: '—') ?></strong></div>
-            <div><small>Emel</small><strong><?= e($r['requester_email'] ?: '—') ?></strong></div>
+            <div><small>Staff/Student Name</small><strong><?= e($r['requester_name']) ?></strong></div>
+            <div><small>Department/School</small><strong><?= e($r['department_name']) ?></strong></div>
+            <div><small>Phone</small><strong><?= e($r['requester_phone'] ?: '—') ?></strong></div>
+            <div><small>Email</small><strong><?= e($r['requester_email'] ?: '—') ?></strong></div>
           </div>
         </section>
         <section class="active-detail-section">
-          <h3><span class="active-section-icon" aria-hidden="true">02</span> Maklumat Peranti</h3>
+          <h3><span class="active-section-icon" aria-hidden="true">02</span> Device Information</h3>
           <div class="active-detail-grid">
-            <div><small>Pemilikan</small><strong><?= ($r['device_ownership'] ?? '') === 'usm' ? 'Aset USM' : (($r['device_ownership'] ?? '') === 'personal' ? 'Peribadi' : '—') ?></strong></div>
-            <div><small>Jenis Peranti</small><strong><?= e(($r['device_type'] ?? '') === 'Other' ? $r['device_type_other'] : ($r['device_type'] ?: '—')) ?></strong></div>
-            <div><small>Jenama / Model</small><strong><?= e(trim(($r['device_brand'] ?? '') . ' ' . ($r['device_model'] ?? '')) ?: '—') ?></strong></div>
+            <div><small>Ownership</small><strong><?= ($r['device_ownership'] ?? '') === 'usm' ? 'USM Asset' : (($r['device_ownership'] ?? '') === 'personal' ? 'Personal' : '—') ?></strong></div>
+            <div><small>Device Type</small><strong><?= e(($r['device_type'] ?? '') === 'Other' ? $r['device_type_other'] : ($r['device_type'] ?: '—')) ?></strong></div>
+            <div><small>Brand / Model</small><strong><?= e(trim(($r['device_brand'] ?? '') . ' ' . ($r['device_model'] ?? '')) ?: '—') ?></strong></div>
             <div><small>Serial Number</small><strong><?= e($r['device_serial'] ?: '—') ?></strong></div>
-            <div><small>No. Aset USM</small><strong><?= e($r['asset_number'] ?: '—') ?></strong></div>
-            <div><small>Aksesori</small><strong><?= e(implode(', ', $r['accessories']) ?: '—') ?></strong></div>
-            <div><small>Keadaan Peranti</small><strong><?= e($r['device_condition'] ?: '—') ?></strong></div>
-            <div class="active-full"><small>Catatan Keadaan</small>
+            <div><small>USM Asset No.</small><strong><?= e($r['asset_number'] ?: '—') ?></strong></div>
+            <div><small>Accessories</small><strong><?= e(implode(', ', $r['accessories']) ?: '—') ?></strong></div>
+            <div><small>Device Condition</small><strong><?= e($r['device_condition'] ?: '—') ?></strong></div>
+            <div class="active-full"><small>Condition Notes</small>
               <p><?= nl2br(e($r['condition_notes'] ?: '—')) ?></p>
             </div>
           </div>
         </section>
         <section class="active-detail-section">
-          <h3><span class="active-section-icon" aria-hidden="true">03</span> Maklumat Perkhidmatan</h3>
+          <h3><span class="active-section-icon" aria-hidden="true">03</span> Service Information</h3>
           <div class="active-detail-grid">
-            <div class="active-full"><small>Jenis Perkhidmatan</small><strong><?= e(implode(', ', array_map(static fn($id) => $typeNames[$id] ?? 'Tidak diketahui', $r['service_type_ids']))) ?></strong></div>
-            <div><small>Pengendali Staf IT</small><strong><?= e($r['handler_name']) ?></strong></div>
-            <div><small>Kos</small><strong>RM <?= number_format((float)$r['estimated_cost'], 2) ?></strong></div>
-            <div><small>Tarikh Permintaan</small><strong><?= e(display_date($r['requested_at'])) ?></strong></div>
-            <div><small>Tarikh Ready</small><strong><?= e(display_date($r['ready_at'])) ?></strong></div>
-            <div class="active-full"><small>Butiran Perkhidmatan</small>
+            <div class="active-full"><small>Service Type</small><strong><?= e(implode(', ', array_map(static fn($id) => $typeNames[$id] ?? 'Unknown', $r['service_type_ids']))) ?></strong></div>
+            <div><small>IT Staff Handler</small><strong><?= e($r['handler_name']) ?></strong></div>
+            <div><small>Cost</small><strong>RM <?= number_format((float)$r['estimated_cost'], 2) ?></strong></div>
+            <div><small>Request Date</small><strong><?= e(display_date($r['requested_at'])) ?></strong></div>
+            <div><small>Ready Date</small><strong><?= e(display_date($r['ready_at'])) ?></strong></div>
+            <div class="active-full"><small>Service Details</small>
               <p><?= nl2br(e($r['service_details'])) ?></p>
             </div>
             <?php foreach ($r['hardware'] as $i => $h): ?><div class="active-full"><small>Perkakasan <?= $i + 1 ?></small><strong><?= e($h['hardware_type']) ?> — <?= $h['work_type'] === 'replacement' ? 'Penukaran' : 'Pemasangan baharu' ?></strong>
@@ -285,72 +285,72 @@ function page_url(int $page, string $q, string $status, string $date, string $so
     </template><?php endforeach; ?>
   <dialog id="details-dialog" class="active-dialog">
     <div class="active-dialog-head">
-      <div><span class="active-dialog-kicker">REKOD PERKHIDMATAN</span>
-        <h2>Butiran Permintaan</h2>
-      </div><button type="button" class="dialog-close" aria-label="Tutup">×</button>
+      <div><span class="active-dialog-kicker">SERVICE RECORD</span>
+        <h2>Request Details</h2>
+      </div><button type="button" class="dialog-close" aria-label="Close">×</button>
     </div>
     <div id="details-body"></div>
   </dialog>
   <dialog id="edit-dialog" class="active-dialog">
     <div class="active-dialog-head">
-      <div><span class="active-dialog-kicker">KEMAS KINI MAKLUMAT</span>
-        <h2>Edit Rekod Perkhidmatan</h2>
-      </div><button type="button" class="dialog-close" aria-label="Tutup">×</button>
+      <div><span class="active-dialog-kicker">UPDATE INFORMATION</span>
+        <h2>Edit Service Record</h2>
+      </div><button type="button" class="dialog-close" aria-label="Close">×</button>
     </div>
     <form id="edit-form" method="post" action="<?= APP_BASE ?>/aktif.php"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="action" value="edit"><input type="hidden" name="id" id="edit-id"><input type="hidden" name="return" value="<?= e($back) ?>">
       <section class="active-edit-section">
         <div class="record-section-heading"><span>01</span>
-          <h3>Maklumat Pemohon</h3>
+          <h3>Applicant Information</h3>
         </div>
         <div class="active-edit-grid">
-          <div><label for="edit-name">Nama Staf/Pelajar *</label><input id="edit-name" name="requester_name" maxlength="150" required></div>
-          <div><label for="edit-department">Jabatan/Pusat Pengajian *</label><select id="edit-department" name="department_id" required><?php foreach ($departments as $item): ?><option value="<?= (int)$item['id'] ?>"><?= e($item['name']) ?></option><?php endforeach; ?></select></div>
-          <div><label>No. Telefon (Pilihan)</label><input name="requester_phone" maxlength="30"></div>
-          <div><label>Emel (Pilihan)</label><input type="email" name="requester_email" maxlength="190"></div>
+          <div><label for="edit-name">Staff/Student Name *</label><input id="edit-name" name="requester_name" maxlength="150" required></div>
+          <div><label for="edit-department">Department/School *</label><select id="edit-department" name="department_id" required><?php foreach ($departments as $item): ?><option value="<?= (int)$item['id'] ?>"><?= e($item['name']) ?></option><?php endforeach; ?></select></div>
+          <div><label>Phone No. (Optional)</label><input name="requester_phone" maxlength="30"></div>
+          <div><label>Email (Optional)</label><input type="email" name="requester_email" maxlength="190"></div>
         </div>
       </section>
       <section class="active-edit-section">
         <div class="record-section-heading"><span>02</span>
-          <h3>Maklumat Peranti</h3>
+          <h3>Device Information</h3>
         </div>
         <div class="record-grid device-grid">
-          <div><label>Pemilikan Peranti *</label><select name="device_ownership" data-ownership required>
-              <option value="usm">Aset USM</option>
-              <option value="personal">Peribadi</option>
+          <div><label>Device Ownership *</label><select name="device_ownership" data-ownership required>
+              <option value="usm">USM Asset</option>
+              <option value="personal">Personal</option>
             </select></div>
-          <div><label>Jenis Peranti *</label><select name="device_type" data-device-type required>
-              <option value="">Pilih jenis</option>
+          <div><label>Device Type *</label><select name="device_type" data-device-type required>
+              <option value="">Select type</option>
               <option value="Laptop">Laptop</option>
               <option value="Desktop">Desktop</option>
               <option value="Printer">Printer</option>
-              <option value="Other">Lain-lain</option>
+              <option value="Other">Other</option>
             </select></div>
-          <div data-other-device hidden><label>Nyatakan Jenis Peranti *</label><input name="device_type_other" maxlength="100"></div>
-          <div><label>Jenama *</label><input name="device_brand" maxlength="120" required></div>
+          <div data-other-device hidden><label>Specify Device Type *</label><input name="device_type_other" maxlength="100"></div>
+          <div><label>Brand *</label><input name="device_brand" maxlength="120" required></div>
           <div><label>Model *</label><input name="device_model" maxlength="150" required></div>
-          <div><label>Serial Number (Jika ada)</label><input name="device_serial" maxlength="150"></div>
-          <div data-asset-field><label>No. Aset USM (Jika ada)</label><input name="asset_number" maxlength="150"></div>
-          <div class="record-full"><label>Aksesori Diterima (Pilihan)</label>
-            <div class="device-accessories"><label><input type="checkbox" name="accessories[]" value="Charger"> Charger</label><label><input type="checkbox" name="accessories[]" value="Mouse"> Mouse</label><label><input type="checkbox" name="accessories[]" value="Beg Laptop"> Beg Laptop</label><label><input type="checkbox" name="accessories[]" value="Lain-lain" data-other-accessory> Lain-lain</label></div><input name="accessory_other" data-accessory-other maxlength="255" placeholder="Nyatakan aksesori lain" hidden>
+          <div><label>Serial Number (If available)</label><input name="device_serial" maxlength="150"></div>
+          <div data-asset-field><label>USM Asset No. (If available)</label><input name="asset_number" maxlength="150"></div>
+          <div class="record-full"><label>Accessories Received (Optional)</label>
+            <div class="device-accessories"><label><input type="checkbox" name="accessories[]" value="Charger"> Charger</label><label><input type="checkbox" name="accessories[]" value="Mouse"> Mouse</label><label><input type="checkbox" name="accessories[]" value="Laptop Bag"> Laptop Bag</label><label><input type="checkbox" name="accessories[]" value="Other" data-other-accessory> Other</label></div><input name="accessory_other" data-accessory-other maxlength="255" placeholder="Specify other accessory" hidden>
           </div>
-          <div><label>Keadaan Peranti</label><select name="device_condition">
-              <option value="unchecked">Tidak Diperiksa</option>
-              <option value="good">Baik</option>
-              <option value="damaged">Kerosakan Fizikal</option>
-              <option value="off">Tidak Dapat Dihidupkan</option>
+          <div><label>Device Condition</label><select name="device_condition">
+              <option value="unchecked">Not Checked</option>
+              <option value="good">Good</option>
+              <option value="damaged">Physical Damage</option>
+              <option value="off">Unable to Power On</option>
             </select></div>
-          <div><label>Catatan Keadaan (Pilihan)</label><textarea name="condition_notes" maxlength="1000" rows="2"></textarea></div>
+          <div><label>Condition Notes (Optional)</label><textarea name="condition_notes" maxlength="1000" rows="2"></textarea></div>
         </div>
       </section>
       <section class="active-edit-section">
         <div class="record-section-heading"><span>03</span>
-          <h3>Maklumat Perkhidmatan</h3>
+          <h3>Service Information</h3>
         </div>
         <div class="active-edit-grid">
-          <div class="active-full"><label>Jenis Perkhidmatan *</label><?php $selectedTypeIds = []; ?><?php /* Include inside a form. Set $multiPrefix to 'edit-' for edit dialog. */ ?>
+          <div class="active-full"><label>Service Type *</label><?php $selectedTypeIds = []; ?><?php /* Include inside a form. Set $multiPrefix to 'edit-' for edit dialog. */ ?>
             <div class="service-multi" data-service-multi data-hardware-id="<?= (int)($hardwareTypeId ?? 0) ?>">
               <details>
-                <summary data-service-summary>Pilih jenis perkhidmatan</summary>
+                <summary data-service-summary>Select service type</summary>
                 <div class="service-options">
                   <?php foreach ($types as $type): ?>
                     <label><input type="checkbox" data-service-check data-label="<?= e($type['name']) ?>" name="service_type_ids[]" value="<?= (int)$type['id'] ?>" <?= in_array((int)$type['id'], $selectedTypeIds ?? [], true) ? 'checked' : '' ?>><?= e($type['name']) ?></label>
@@ -358,46 +358,46 @@ function page_url(int $page, string $q, string $status, string $date, string $so
                 </div>
               </details>
               <section class="hardware-section" data-hardware-section hidden>
-                <h3>Maklumat Penukaran/Pemasangan Perkakasan</h3>
+                <h3>Hardware Replacement/Installation Information</h3>
                 <div data-hardware-list></div>
-                <button type="button" data-add-hardware>+ Tambah Perkakasan</button>
+                <button type="button" data-add-hardware>+ Add Hardware</button>
               </section>
             </div>
           </div>
-          <div class="active-full"><label for="edit-details">Butiran Perkhidmatan (Pilihan)</label><textarea id="edit-details" name="service_details" rows="4" maxlength="5000"></textarea></div>
-          <div><label for="edit-cost">Kos (RM) *</label><input id="edit-cost" name="estimated_cost" type="number" placeholder="0.00" min="0" max="99999999.99" step="0.01" required></div>
-          <div><label for="edit-date">Tarikh Permintaan *</label><input id="edit-date" name="requested_at" type="date" required></div>
-          <div class="active-full"><label for="edit-handler">Pengendali Staf IT *</label><select id="edit-handler" name="handler_id" required><?php foreach ($handlers as $item): ?><option value="<?= (int)$item['id'] ?>"><?= e($item['name']) ?></option><?php endforeach; ?></select></div>
+          <div class="active-full"><label for="edit-details">Service Details (Optional)</label><textarea id="edit-details" name="service_details" rows="4" maxlength="5000"></textarea></div>
+          <div><label for="edit-cost">Cost (RM) *</label><input id="edit-cost" name="estimated_cost" type="number" placeholder="0.00" min="0" max="99999999.99" step="0.01" required></div>
+          <div><label for="edit-date">Request Date *</label><input id="edit-date" name="requested_at" type="date" required></div>
+          <div class="active-full"><label for="edit-handler">IT Staff Handler *</label><select id="edit-handler" name="handler_id" required><?php foreach ($handlers as $item): ?><option value="<?= (int)$item['id'] ?>"><?= e($item['name']) ?></option><?php endforeach; ?></select></div>
         </div>
       </section>
-      <div class="active-dialog-foot"><button type="button" class="active-outline dialog-close">Batal</button><button class="active-primary" type="submit">Simpan Perubahan</button></div>
+      <div class="active-dialog-foot"><button type="button" class="active-outline dialog-close">Cancel</button><button class="active-primary" type="submit">Save Changes</button></div>
     </form>
   </dialog>
   <dialog id="ready-dialog" class="active-dialog active-confirm">
     <div class="active-dialog-head">
-      <h2>Sahkan Status Ready</h2><button type="button" class="dialog-close" aria-label="Tutup">×</button>
+      <h2>Confirm Ready Status</h2><button type="button" class="dialog-close" aria-label="Close">×</button>
     </div>
-    <p>Adakah anda pasti perkhidmatan <strong id="ready-uid"></strong> telah siap dan berstatus Ready?</p>
+    <p>Are you sure service <strong id="ready-uid"></strong> is complete and ready?</p>
     <form method="post" action="<?= APP_BASE ?>/aktif.php"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="action" value="ready"><input type="hidden" name="id" id="ready-id"><input type="hidden" name="return" value="<?= e($back) ?>">
-      <div class="active-dialog-foot"><button type="button" class="active-outline dialog-close">Batal</button><button type="submit" class="active-primary">Ya, Tandakan Ready</button></div>
+      <div class="active-dialog-foot"><button type="button" class="active-outline dialog-close">Cancel</button><button type="submit" class="active-primary">Yes, Mark as Ready</button></div>
     </form>
   </dialog>
   <template id="hardware-row-template">
     <div class="hardware-row">
       <div class="hardware-grid">
-        <div><label>Jenis Kerja *</label><select data-field="work_type" required>
-            <option value="replacement">Penukaran perkakasan</option>
-            <option value="installation">Pemasangan baharu</option>
+        <div><label>Work Type *</label><select data-field="work_type" required>
+            <option value="replacement">Hardware replacement</option>
+            <option value="installation">New installation</option>
           </select></div>
-        <div><label>Jenis Perkakasan *</label><input data-field="hardware_type" maxlength="120" placeholder="RAM, SSD, HDD..." required></div>
+        <div><label>Hardware Type *</label><input data-field="hardware_type" maxlength="120" placeholder="RAM, SSD, HDD..." required></div>
         <div data-old-fields style="display:contents">
-          <div><label>Model Lama</label><input data-field="old_model" maxlength="255"></div>
-          <div><label>No. Siri Lama</label><input data-field="old_serial" maxlength="150"></div>
+          <div><label>Old Model</label><input data-field="old_model" maxlength="255"></div>
+          <div><label>Old Serial No.</label><input data-field="old_serial" maxlength="150"></div>
         </div>
-        <div><label>Model Baharu *</label><input data-field="new_model" maxlength="255" required></div>
-        <div><label>No. Siri Baharu</label><input data-field="new_serial" maxlength="150"></div>
-        <div style="grid-column:1/-1"><label>Catatan</label><textarea data-field="notes" maxlength="1000" rows="2"></textarea></div>
-      </div><button type="button" data-remove-hardware>Buang Perkakasan</button>
+        <div><label>New Model *</label><input data-field="new_model" maxlength="255" required></div>
+        <div><label>New Serial No.</label><input data-field="new_serial" maxlength="150"></div>
+        <div style="grid-column:1/-1"><label>Notes</label><textarea data-field="notes" maxlength="1000" rows="2"></textarea></div>
+      </div><button type="button" data-remove-hardware>Remove Hardware</button>
     </div>
   </template>
 

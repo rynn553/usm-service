@@ -31,11 +31,11 @@ $page = $page === false ? 1 : $page;
 $totalRecords = 0;
 $totalPages = 1;
 $sortOptions = [
-    'newest' => 'Terbaharu dahulu',
-    'oldest' => 'Terlama dahulu',
-    'name' => 'Nama A–Z',
-    'cost_high' => 'Kos tertinggi',
-    'cost_low' => 'Kos terendah',
+    'newest' => 'Newest first',
+    'oldest' => 'Oldest first',
+    'name' => 'Name A–Z',
+    'cost_high' => 'Highest cost',
+    'cost_low' => 'Lowest cost',
 ];
 
 $sortInput = $_GET['sort'] ?? 'newest';
@@ -180,7 +180,7 @@ function history_page_url(
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <title>Sejarah Perkhidmatan | Perkhidmatan USM</title>
+    <title>Service History | USM Services</title>
 
     <link rel="stylesheet"
           href="<?= APP_BASE ?>/assets/css/style.css">
@@ -202,7 +202,7 @@ function history_page_url(
 
     <div class="dashboard-area">
         <header class="dashboard-header">
-            <h1>Sejarah Perkhidmatan</h1>
+            <h1>Service History</h1>
 
             <form method="post" action="<?= APP_BASE ?>/logout.php">
                 <input
@@ -212,7 +212,7 @@ function history_page_url(
                 >
 
                 <button type="submit" class="logout-button">
-                    Log Keluar ↗
+                    Log Out ↗
                 </button>
             </form>
         </header>
@@ -229,19 +229,19 @@ function history_page_url(
            value="<?= $perPage ?>">
 
     <div class="history-filter-field">
-        <label for="search">Cari perkhidmatan yang selesai</label>
+        <label for="search">Search completed services</label>
 
         <input
             type="search"
             id="search"
             name="search"
             value="<?= e($search) ?>"
-            placeholder="Cari UID, nama staf/pelajar atau No. Rujukan"
+            placeholder="Search UID, staff/student name or Reference No."
         >
     </div>
 
     <div class="history-filter-field">
-        <label for="completed_date">Tarikh Selesai</label>
+        <label for="completed_date">Completion Date</label>
 
         <input
             type="date"
@@ -254,7 +254,7 @@ function history_page_url(
     </div>
 
     <div class="history-filter-field">
-    <label for="sort">Tapisan</label>
+    <label for="sort">Filter</label>
 
     <select id="sort" name="sort">
         <?php foreach ($sortOptions as $value => $label): ?>
@@ -269,10 +269,10 @@ function history_page_url(
 </div>
 
     <div class="history-filter-actions">
-        <button type="submit">Cari</button>
+        <button type="submit">Search</button>
 
         <a href="<?= APP_BASE ?>/history.php">
-            Set Semula
+            Reset
         </a>
     </div>
 </form>
@@ -284,22 +284,22 @@ function history_page_url(
             <?php else: ?>
                 <section
                     class="recent-panel"
-                    aria-label="Senarai sejarah perkhidmatan"
+                    aria-label="Service history list"
                 >
                     <div class="table-scroll">
                         <table>
                             <thead>
                                 <tr>
                                     <th>UID</th>
-                                    <th>NAMA STAF/PELAJAR</th>
-                                    <th>JABATAN</th>
-                                    <th>JENIS SERVIS</th>
-                                    <th>KOS</th>
-                                    <th>TARIKH BAYARAN</th>
-                                    <th>NO. RUJUKAN</th>
-                                    <th>TARIKH SELESAI</th>
-                                    <th>PENGENDALI</th>
-                                    <th>TINDAKAN</th>
+                                    <th>STAFF/STUDENT NAME</th>
+                                    <th>DEPARTMENT</th>
+                                    <th>SERVICE TYPE</th>
+                                    <th>COST</th>
+                                    <th>PAYMENT DATE</th>
+                                    <th>REFERENCE NO.</th>
+                                    <th>COMPLETION DATE</th>
+                                    <th>HANDLER</th>
+                                    <th>ACTION</th>
                                 </tr>
                             </thead>
 
@@ -362,9 +362,9 @@ function history_page_url(
         data-record="<?= e(json_encode($record, JSON_THROW_ON_ERROR)) ?>"
         aria-haspopup="dialog"
         aria-controls="history-details"
-        aria-label="Lihat butiran <?= e($record['uid']) ?>"
+        aria-label="View details <?= e($record['uid']) ?>"
     >
-        Butiran
+        Details
     </button>
 </td>
                                     </tr>
@@ -373,7 +373,7 @@ function history_page_url(
                                 <?php if (!$records): ?>
                                     <tr>
                                         <td colspan="10" class="history-empty">
-                                            Tiada rekod perkhidmatan selesai ditemui.
+                                            No completed service records found.
                                         </td>
                                     </tr>
                                 <?php endif; ?>
@@ -393,7 +393,7 @@ function history_page_url(
                name="completed_date"
                value="<?= e($completedDate) ?>">
 
-        <label for="per_page">Baris setiap halaman</label>
+        <label for="per_page">Rows per page</label>
 
         <select id="per_page"
                 name="per_page"
@@ -410,15 +410,15 @@ function history_page_url(
         </select>
 
         <noscript>
-            <button type="submit">Papar</button>
+            <button type="submit">Apply</button>
         </noscript>
     </form>
 
     <nav class="history-page-navigation"
-         aria-label="Halaman sejarah perkhidmatan">
+         aria-label="Service history pages">
 
         <span class="history-page-summary" aria-live="polite">
-            Halaman <?= $page ?> daripada <?= $totalPages ?>
+            Page <?= $page ?> of <?= $totalPages ?>
             · <?= $totalRecords ?> hasil
         </span>
 
@@ -430,11 +430,11 @@ function history_page_url(
     $completedDate,
     $sort
 )) ?>">
-    Sebelumnya
+    Previous
 </a>
         <?php else: ?>
             <span class="history-page-disabled" aria-disabled="true">
-                Sebelumnya
+                Previous
             </span>
         <?php endif; ?>
 
@@ -447,12 +447,12 @@ function history_page_url(
     $completedDate,
     $sort
 )) ?>">
-    Seterusnya
+    Next
 </a>
             </a>
         <?php else: ?>
             <span class="history-page-disabled" aria-disabled="true">
-                Seterusnya
+                Next
             </span>
         <?php endif; ?>
     </nav>
@@ -467,12 +467,12 @@ function history_page_url(
     aria-labelledby="history-details-title"
 >
     <div class="details-heading">
-        <h2 id="history-details-title">Butiran perkhidmatan</h2>
+        <h2 id="history-details-title">Service Details</h2>
 
         <button
             type="button"
             class="details-close"
-            aria-label="Tutup butiran"
+            aria-label="Close details"
             autofocus
         >
             ×
@@ -490,70 +490,70 @@ function history_page_url(
     </div>
 
     <div>
-        <dt>Nama staf/pelajar</dt>
+        <dt>Staff/Student Name</dt>
         <dd data-field="requester_name"></dd>
     </div>
 
     <div class="details-wide">
-        <dt>Jabatan</dt>
+        <dt>Department</dt>
         <dd data-field="department_name"></dd>
     </div>
 
     <div class="history-detail-heading">
-        Perkhidmatan
+        Service
     </div>
 
     <div>
-        <dt>Jenis servis</dt>
+        <dt>Service Type</dt>
         <dd data-field="service_type_name"></dd>
     </div>
 
     <div>
-        <dt>Pengendali</dt>
+        <dt>Handler</dt>
         <dd data-field="handler_name"></dd>
     </div>
 
     <div>
-        <dt>Tarikh permintaan</dt>
+        <dt>Request Date</dt>
         <dd data-field="requested_at"></dd>
     </div>
 
     <div>
-        <dt>Tarikh selesai</dt>
+        <dt>Completion Date</dt>
         <dd data-field="completed_at"></dd>
     </div>
 
     <div>
-        <dt>Status perkhidmatan</dt>
+        <dt>Service Status</dt>
         <dd><span class="status status-completed">Completed</span></dd>
     </div>
 
     <div>
-        <dt>Tarikh pengambilan</dt>
+        <dt>Pickup Date</dt>
         <dd data-field="picked_up_at"></dd>
     </div>
 
     <div class="details-wide">
-        <dt>Butiran servis</dt>
+        <dt>Service Details</dt>
         <dd data-field="service_details"></dd>
     </div>
 
     <div class="history-detail-heading">
-        Bayaran
+        Payment
     </div>
 
     <div>
-        <dt>Kos</dt>
+        <dt>Cost</dt>
         <dd data-field="estimated_cost"></dd>
     </div>
 
     <div>
-        <dt>Tarikh bayaran</dt>
+        <dt>Payment Date</dt>
         <dd data-field="payment_date"></dd>
     </div>
 
     <div class="details-wide">
-        <dt>No. Rujukan</dt>
+        <dt>Reference No.</dt>
         <dd data-field="reference_no"></dd>
     </div>
 </dl>

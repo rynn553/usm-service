@@ -17,7 +17,7 @@ $labels = ['in_progress' => 'In Progress', 'ready' => 'Ready', 'completed' => 'C
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Papan Pemuka | Perkhidmatan USM</title>
+    <title>Dashboard | USM Services</title>
     <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/style.css">
     <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/sidebar.css">
     <link rel="stylesheet" href="<?= APP_BASE ?>/assets/css/dashboard.css?v=20261027c">
@@ -30,35 +30,35 @@ $labels = ['in_progress' => 'In Progress', 'ready' => 'Ready', 'completed' => 'C
     <div class="dashboard-area">
         <header class="dashboard-header">
             <div>
-                        <h1>Papan Pemuka</h1>
+                        <h1>Dashboard</h1>
             </div>
-            <form method="post" action="<?= APP_BASE ?>/logout.php"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><button class="logout-button" type="submit">Log Keluar ↗</button></form>
+            <form method="post" action="<?= APP_BASE ?>/logout.php"><input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><button class="logout-button" type="submit">Log Out ↗</button></form>
         </header>
         <main class="dashboard-main" id="main-content" tabindex="-1">
             <div class="dashboard-intro">
-<a class="dashboard-primary" href="<?= APP_BASE ?>/rekod.php">+ Rekod perkhidmatan</a>
+<a class="dashboard-primary" href="<?= APP_BASE ?>/rekod.php">+ Service Record</a>
             </div>
-            <section class="stats-grid" aria-label="Statistik perkhidmatan">
-                <div class="stat-card"><span>Jumlah Bayaran Diterima</span><strong>RM <?= number_format((float)$summary['total_cost'], 2) ?></strong><small>Bagi perkhidmatan yang selesai dan dibayar</small></div>
-                <div class="stat-card"><span>Dalam proses</span><strong><?= (int)$summary['in_progress'] ?></strong><small>Sedang dikendalikan</small></div>
-                <div class="stat-card"><span>Sedia untuk diambil</span><strong><?= (int)$summary['ready'] ?></strong><small>Menunggu pengambilan oleh staf/pelajar</small></div>
-                <div class="stat-card"><span>Selesai</span><strong><?= (int)$summary['completed'] ?></strong><small>Perkhidmatan selesai</small></div>
+            <section class="stats-grid" aria-label="Service statistics">
+                <div class="stat-card"><span>Total Payment Received</span><strong>RM <?= number_format((float)$summary['total_cost'], 2) ?></strong><small>For completed and paid services</small></div>
+                <div class="stat-card"><span>In Progress</span><strong><?= (int)$summary['in_progress'] ?></strong><small>Currently being handled</small></div>
+                <div class="stat-card"><span>Ready for Pickup</span><strong><?= (int)$summary['ready'] ?></strong><small>Awaiting staff/student pickup</small></div>
+                <div class="stat-card"><span>Completed</span><strong><?= (int)$summary['completed'] ?></strong><small>Completed services</small></div>
             </section>
             <section class="recent-panel">
                 <div class="recent-heading">
-                    <h2>Permintaan terkini</h2><a href="<?= APP_BASE ?>/aktif.php">Lihat semua permintaan</a>
+                    <h2>Recent Requests</h2><a href="<?= APP_BASE ?>/aktif.php">View all requests</a>
                 </div>
                 <div class="table-scroll">
                     <table>
                         <thead>
                             <tr>
                                 <th>UID</th>
-                                <th>NAMA STAF/PELAJAR</th>
-                                <th>TARIKH PERMINTAAN</th>
-                                <th>STATUS PERKHIDMATAN</th>
-                                <th>KOS</th>
-                                <th>PENGENDALI</th>
-                                <th>TINDAKAN</th>
+                                <th>STAFF/STUDENT NAME</th>
+                                <th>REQUEST DATE</th>
+                                <th>SERVICE STATUS</th>
+                                <th>COST</th>
+                                <th>HANDLER</th>
+                                <th>ACTION</th>
                             </tr>
                         </thead>
                         <tbody><?php foreach ($recent as $r): ?><tr>
@@ -71,11 +71,11 @@ $labels = ['in_progress' => 'In Progress', 'ready' => 'Ready', 'completed' => 'C
                                     <td>
                                         <button type="button" class="details-button" data-details
                                             aria-haspopup="dialog" aria-controls="request-details"
-                                            aria-label="Lihat butiran <?= e($r['uid']) ?>"
-                                            data-record="<?= e(json_encode($r, JSON_THROW_ON_ERROR)) ?>">Butiran</button>
+                                            aria-label="View details <?= e($r['uid']) ?>"
+                                            data-record="<?= e(json_encode($r, JSON_THROW_ON_ERROR)) ?>">Details</button>
                                     </td>
                                 </tr><?php endforeach; ?><?php if (!$recent): ?><tr>
-                                    <td colspan="7">Belum ada permintaan direkodkan.</td>
+                                    <td colspan="7">No requests have been recorded yet.</td>
                                 </tr><?php endif; ?></tbody>
                     </table>
                 </div>
@@ -84,8 +84,8 @@ $labels = ['in_progress' => 'In Progress', 'ready' => 'Ready', 'completed' => 'C
     </div>
     <dialog id="request-details" class="details-dialog" aria-labelledby="details-title">
         <div class="details-heading">
-            <h2 id="details-title">Butiran permintaan</h2>
-            <button type="button" class="details-close" aria-label="Tutup butiran" autofocus>×</button>
+            <h2 id="details-title">Request Details</h2>
+            <button type="button" class="details-close" aria-label="Close details" autofocus>×</button>
         </div>
         <dl class="details-grid">
             <div>
@@ -93,35 +93,35 @@ $labels = ['in_progress' => 'In Progress', 'ready' => 'Ready', 'completed' => 'C
                 <dd data-field="uid"></dd>
             </div>
             <div>
-                <dt>Nama staf/pelajar</dt>
+                <dt>Staff/Student Name</dt>
                 <dd data-field="requester_name"></dd>
             </div>
             <div>
-                <dt>Jabatan</dt>
+                <dt>Department</dt>
                 <dd data-field="department_name"></dd>
             </div>
             <div>
-                <dt>Tarikh permintaan</dt>
+                <dt>Request Date</dt>
                 <dd data-field="requested_at"></dd>
             </div>
             <div>
-                <dt>Status perkhidmatan</dt>
+                <dt>Service Status</dt>
                 <dd data-field="status"></dd>
             </div>
             <div>
-                <dt>Kos</dt>
+                <dt>Cost</dt>
                 <dd data-field="estimated_cost"></dd>
             </div>
             <div>
-                <dt>Pengendali</dt>
+                <dt>Handler</dt>
                 <dd data-field="handler_name"></dd>
             </div>
             <div>
-                <dt>Jenis servis</dt>
+                <dt>Service Type</dt>
                 <dd data-field="service_type_name"></dd>
             </div>
             <div class="details-wide">
-                <dt>Butiran servis</dt>
+                <dt>Service Details</dt>
                 <dd data-field="service_details"></dd>
             </div>
         </dl>

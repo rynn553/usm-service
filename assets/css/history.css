@@ -255,24 +255,36 @@
     background: #f5f0fa;
 }
 
-/* Kad jadual */
+/* Jadual sejarah — gaya sama seperti Laporan */
 .recent-panel {
     margin-top: 24px;
+    overflow: hidden;
+    border: 1px solid #e5deed;
     border-radius: 16px;
+    background: #fff;
 }
 
-/* Semua lajur dikekalkan; skrol jika ruang tidak cukup */
 .recent-panel table {
     min-width: 1300px;
 }
 
-.recent-panel th {
+
+.recent-panel td {
     padding: 18px 16px;
+    line-height: 1.6;
+}
+
+.recent-panel th {
     background: #f7f5fa;
-    color: #72647f;
+    color: #351559;
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+
+.recent-panel tbody tr:hover {
+    background: #faf7fd;
 }
 
 .recent-panel td {

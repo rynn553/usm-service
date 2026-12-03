@@ -17,7 +17,7 @@
         .forEach((x) => (x.disabled = section.hidden));
       summary.textContent = checked.length
         ? checked.map((x) => x.dataset.label).join(", ")
-        : "Pilih jenis perkhidmatan";
+        : "Select service type";
       if (!section.hidden && !list.children.length) addRow();
     }
     function addRow(data = {}) {

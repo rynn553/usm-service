@@ -14,18 +14,18 @@ $totalServices = 0;
 $totalPayment = '0.00';
 
 $monthNames = [
-    1 => 'Januari',
-    2 => 'Februari',
-    3 => 'Mac',
+    1 => 'January',
+    2 => 'February',
+    3 => 'March',
     4 => 'April',
-    5 => 'Mei',
-    6 => 'Jun',
-    7 => 'Julai',
-    8 => 'Ogos',
+    5 => 'May',
+    6 => 'June',
+    7 => 'July',
+    8 => 'August',
     9 => 'September',
-    10 => 'Oktober',
+    10 => 'October',
     11 => 'November',
-    12 => 'Disember',
+    12 => 'December',
 ];
 
 $yearInput = $_GET['year'] ?? date('Y');
@@ -54,7 +54,7 @@ if ($year === false || $month === false) {
 }
 
 $periodLabel = $month === 0
-    ? 'Tahun ' . $year
+    ? 'Year ' . $year
     : $monthNames[$month] . ' ' . $year;
 
 if ($error === '') {
@@ -124,19 +124,19 @@ if ($exportRequested && $error === '') {
 
     $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
     $sheet = $spreadsheet->getActiveSheet();
-    $sheet->setTitle('Laporan Perkhidmatan');
+    $sheet->setTitle('Service Report');
 
     // Tajuk laporan
     $sheet->mergeCells('A1:F1');
-    $sheet->setCellValue('A1', 'Laporan Perkhidmatan USM');
+    $sheet->setCellValue('A1', 'USM Service Report');
 
     $sheet->mergeCells('A2:F2');
     $sheet->setCellValue('A2', $periodLabel);
 
-    $sheet->setCellValue('A3', 'Bilangan servis selesai');
+    $sheet->setCellValue('A3', 'Completed services');
     $sheet->setCellValue('B3', $totalServices);
 
-    $sheet->setCellValue('D3', 'Jumlah bayaran (RM)');
+    $sheet->setCellValue('D3', 'Total payment (RM)');
     $sheet->setCellValue('E3', (float) $totalPayment);
     $sheet->getStyle('E3')
         ->getNumberFormat()
@@ -144,12 +144,12 @@ if ($exportRequested && $error === '') {
 
     // Tajuk lajur
     $sheet->fromArray([
-        'Tarikh',
-        'Nama',
-        'Jabatan',
-        'Jenis Perkhidmatan',
-        'No. Rujukan',
-        'Jumlah (RM)',
+        'Date',
+        'Name',
+        'Department',
+        'Service Type',
+        'Reference No.',
+        'Total (RM)',
     ], null, 'A5');
 
     $row = 6;
@@ -208,7 +208,7 @@ if ($exportRequested && $error === '') {
 
     // Jumlah di bawah jadual
     $sheet->mergeCells('A' . $row . ':E' . $row);
-    $sheet->setCellValue('A' . $row, 'JUMLAH · ' . $totalServices . ' rekod');
+    $sheet->setCellValue('A' . $row, 'TOTAL · ' . $totalServices . ' records');
     $sheet->setCellValue('F' . $row, (float) $totalPayment);
 
     $sheet->getStyle('A' . $row . ':F' . $row)
@@ -305,7 +305,7 @@ if ($exportRequested && $error === '') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <title>Laporan | Perkhidmatan USM</title>
+    <title>Reports | USM Services</title>
 
     <link rel="stylesheet"
           href="<?= APP_BASE ?>/assets/css/style.css">
@@ -324,7 +324,7 @@ if ($exportRequested && $error === '') {
 
     <div class="dashboard-area">
         <header class="dashboard-header">
-            <h1>Laporan Perkhidmatan</h1>
+            <h1>Service Reports</h1>
 
             <form method="post" action="<?= APP_BASE ?>/logout.php">
                 <input type="hidden"
@@ -332,7 +332,7 @@ if ($exportRequested && $error === '') {
                        value="<?= e(csrf_token()) ?>">
 
                 <button type="submit" class="logout-button">
-                    Log Keluar ↗
+                    Log Out ↗
                 </button>
             </form>
         </header>
@@ -345,11 +345,11 @@ if ($exportRequested && $error === '') {
                   class="report-filter">
 
                 <div>
-                    <label for="month">Bulan</label>
+                    <label for="month">Month</label>
 
                     <select id="month" name="month">
                         <option value="0" <?= $month === 0 ? 'selected' : '' ?>>
-                            Semua bulan
+                            All months
                         </option>
 
                         <?php foreach ($monthNames as $number => $name): ?>
@@ -364,7 +364,7 @@ if ($exportRequested && $error === '') {
                 </div>
 
                 <div>
-                    <label for="year">Tahun</label>
+                    <label for="year">Year</label>
 
                     <input
                         type="number"
@@ -379,11 +379,11 @@ if ($exportRequested && $error === '') {
 
 <div class="report-actions">
     <button type="submit" class="report-button">
-        Papar Laporan
+        View Report
     </button>
 
     <a href="<?= APP_BASE ?>/reports.php" class="report-reset">
-        Set Semula
+        Reset
     </a>
 </div>
             </form>
@@ -408,15 +408,15 @@ if ($exportRequested && $error === '') {
     </a>
 </div>
 
-                <section class="report-summary" aria-label="Ringkasan laporan">
+                <section class="report-summary" aria-label="Report summary">
                     <div class="report-stat">
-                        <span>Bilangan servis selesai</span>
+                        <span>Completed services</span>
                         <strong><?= $totalServices ?></strong>
                         
                     </div>
 
                     <div class="report-stat">
-                        <span>Jumlah bayaran</span>
+                        <span>Total payment</span>
                         <strong>
                             RM <?= number_format((float) $totalPayment, 2) ?>
                         </strong>
@@ -425,20 +425,20 @@ if ($exportRequested && $error === '') {
                 </section>
 
                 <section class="report-table-panel"
-                         aria-label="Rekod laporan perkhidmatan">
+                         aria-label="Service report records">
 
                     <div class="table-scroll">
                         <table>
                             <thead>
                                 <tr>
                                     <th>UID</th>
-                                    <th>NAMA STAF/PELAJAR</th>
-                                    <th>JABATAN</th>
-                                    <th>JENIS SERVIS</th>
-                                    <th>TARIKH BAYARAN</th>
-                                    <th>NO. RUJUKAN</th>
-                                    <th>PENGENDALI</th>
-                                    <th>KOS</th>
+                                    <th>STAFF/STUDENT NAME</th>
+                                    <th>DEPARTMENT</th>
+                                    <th>SERVICE TYPE</th>
+                                    <th>PAYMENT DATE</th>
+                                    <th>REFERENCE NO.</th>
+                                    <th>HANDLER</th>
+                                    <th>COST</th>
                                 </tr>
                             </thead>
 
@@ -487,7 +487,7 @@ if ($exportRequested && $error === '') {
                                 <?php if (!$records): ?>
                                     <tr>
                                         <td colspan="8" class="report-empty">
-                                            Tiada rekod bayaran untuk tempoh ini.
+                                            No payment records found for this period.
                                         </td>
                                     </tr>
                                 <?php endif; ?>
@@ -496,7 +496,7 @@ if ($exportRequested && $error === '') {
 <tfoot>
     <tr>
         <th colspan="7">
-            JUMLAH KOS · <?= $totalServices ?> rekod
+            TOTAL COST · <?= $totalServices ?> records
         </th>
 
         <td class="report-nowrap">

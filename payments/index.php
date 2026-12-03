@@ -154,7 +154,7 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <title>Penyelesaian & Bayaran | Perkhidmatan USM</title>
+    <title>Completion & Payment | USM Services</title>
 
     <link rel="stylesheet"
           href="<?= APP_BASE ?>/assets/css/style.css">
@@ -172,7 +172,7 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <div class="dashboard-area">
         <header class="dashboard-header">
-            <h1>Penyelesaian &amp; Bayaran</h1>
+            <h1>Completion &amp; Payment</h1>
 
             <form method="post" action="<?= APP_BASE ?>/logout.php">
                 <input
@@ -182,23 +182,23 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
                 >
 
                 <button type="submit" class="logout-button">
-                    Log Keluar ↗
+                    Log Out ↗
                 </button>
             </form>
         </header>
 
         <main class="dashboard-main" id="main-content" tabindex="-1">
             <section class="payment-panel">
-                <h2>Cari permintaan</h2>
+                <h2>Search Request</h2>
 
                 <p>
-                    Masukkan UID untuk menyemak permintaan
-                    dan mengurus pengambilan serta bayaran.
+                    Enter the UID to review the request
+                    and manage pickup and payment.
                 </p>
 
                 <form method="get" class="uid-search">
                     <div class="uid-field">
-                        <label for="uid">UID permintaan</label>
+                        <label for="uid">Request UID</label>
 
                         <input
                             type="text"
@@ -211,7 +211,7 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
 
                     <button type="submit" class="payment-primary">
-                        Cari
+                        Search
                     </button>
                 </form>
 
@@ -234,7 +234,7 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
 <?php endif; ?>
 
 <?php if ($request): ?>
-    <h3 class="payment-result-title">Butiran permintaan</h3>
+    <h3 class="payment-result-title">Request Details</h3>
 
     <dl class="payment-details">
         <div>
@@ -243,27 +243,27 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
 
         <div>
-            <dt>Nama staf/pelajar</dt>
+            <dt>Staff/Student Name</dt>
             <dd><?= e($request['requester_name']) ?></dd>
         </div>
 
         <div>
-            <dt>Jabatan</dt>
+            <dt>Department</dt>
             <dd><?= e($request['department_name']) ?></dd>
         </div>
 
         <div>
-            <dt>Jenis servis</dt>
+            <dt>Service Type</dt>
             <dd><?= e($request['service_type_name']) ?></dd>
         </div>
 
         <div>
-            <dt>Pengendali</dt>
+            <dt>Handler</dt>
             <dd><?= e($request['handler_name']) ?></dd>
         </div>
 
         <div>
-            <dt>Kos</dt>
+            <dt>Cost</dt>
             <dd>
                 RM <?= number_format(
                     (float) $request['estimated_cost'],
@@ -273,7 +273,7 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
 
         <div>
-            <dt>Status perkhidmatan</dt>
+            <dt>Service Status</dt>
             <dd>
                 <span class="status status-<?= e($request['status']) ?>">
                     <?= e($labels[$request['status']] ?? $request['status']) ?>
@@ -282,7 +282,7 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
 
         <div>
-            <dt>Tarikh permintaan</dt>
+            <dt>Request Date</dt>
             <dd>
                 <?= e(date(
                     'd/m/Y H:i',
@@ -292,19 +292,19 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
 
         <div class="payment-wide">
-            <dt>Butiran servis</dt>
+            <dt>Service Details</dt>
             <dd><?= nl2br(e($request['service_details'])) ?></dd>
         </div>
     </dl>
 
     <?php if ($request['status'] === 'in_progress'): ?>
         <p class="payment-message">
-            Servis masih dalam proses dan belum sedia untuk diambil.
+            This service is still in progress and is not ready for pickup.
         </p>
 
     <?php elseif ($request['status'] === 'ready'): ?>
     <h3 class="payment-result-title">
-        Pengesahan pengambilan &amp; bayaran
+        Pickup &amp; Payment Confirmation
     </h3>
 
     <form method="post"
@@ -327,12 +327,12 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?= $pickupConfirmed ? 'checked' : '' ?>
                 required
             >
-            <span>Pengambilan telah disahkan</span>
+            <span>Pickup has been confirmed</span>
         </label>
 
         <div class="payment-details">
             <div class="uid-field">
-                <label for="payment_date">Tarikh bayaran</label>
+                <label for="payment_date">Payment Date</label>
 
                 <input
                     type="date"
@@ -346,14 +346,14 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
 
             <div class="uid-field">
-                <label for="reference_no">No. Rujukan</label>
+                <label for="reference_no">Reference No.</label>
 
                 <input
                     type="text"
                     id="reference_no"
                     name="reference_no"
                     value="<?= e($referenceNo) ?>"
-                    placeholder="Masukkan nombor rujukan bayaran"
+                    placeholder="Enter payment reference number"
                     maxlength="100"
                     required
                 >
@@ -361,27 +361,27 @@ if (isset($_GET['uid']) || $_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
 
         <button type="submit" class="payment-primary">
-            Sahkan Penyelesaian
+            Confirm Completion
         </button>
     </form>
 
     <?php elseif ($request['status'] === 'completed'): ?>
         <p class="payment-message">
-            Permintaan ini telah selesai dan dibayar.
+            This request has been completed and paid.
         </p>
         <dl class="payment-details">
     <div>
-        <dt>Tarikh bayaran</dt>
+        <dt>Payment Date</dt>
         <dd><?= e($request['payment_date'] ?? '—') ?></dd>
     </div>
 
     <div>
-        <dt>No. Rujukan</dt>
+        <dt>Reference No.</dt>
         <dd><?= e($request['reference_no'] ?? '—') ?></dd>
     </div>
 
     <div>
-        <dt>Tarikh dan masa pengambilan</dt>
+        <dt>Pickup Date and Time</dt>
         <dd><?= e($request['picked_up_at'] ?? '—') ?></dd>
     </div>
 </dl>

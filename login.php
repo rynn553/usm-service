@@ -481,34 +481,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           <img src="<?= APP_BASE ?>/usm-logo.png" alt="Logo rasmi Universiti Sains Malaysia" width="286" height="232">
         </div>
         <h1>e-Servis Digital@PKTAAB</h1>
-        <p class="brand-subtitle">SISTEM PENGURUSAN PERKHIDMATAN IT</p>
+        <p class="brand-subtitle">IT SERVICE MANAGEMENT SYSTEM</p>
         <div class="brand-rule" aria-hidden="true"></div>
       </div>
       <p class="brand-bottom">Universiti Sains Malaysia · PKTAAB</p>
     </section>
     <section class="form-panel" aria-labelledby="login-title">
       <div class="form-wrap">
-        <span class="form-kicker">Portal Staf IT</span>
+        <span class="form-kicker">IT Staff Portal</span>
         <h2 id="login-title">Selamat Datang</h2>
-        <p class="form-description">Log masuk menggunakan akaun staf IT anda.</p>
+        <p class="form-description">Sign in using your IT staff account.</p>
         <?php if ($error !== ''): ?><div class="alert" role="alert"><?= e($error) ?></div><?php endif; ?>
-        <?php if (isset($_GET['logged_out'])): ?><p class="notice" role="status">Anda telah log keluar.</p><?php endif; ?>
+        <?php if (isset($_GET['logged_out'])): ?><p class="notice" role="status">You have logged out.</p><?php endif; ?>
         <form method="post" action="<?= APP_BASE ?>/login.php">
           <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
           <div class="field">
             <label for="username">Username</label>
-            <input id="username" name="username" type="text" value="<?= e($username) ?>" autocomplete="username" maxlength="100" placeholder="Masukkan nama pengguna" required>
+            <input id="username" name="username" type="text" value="<?= e($username) ?>" autocomplete="username" maxlength="100" placeholder="Enter username" required>
           </div>
           <div class="field">
             <label for="password">Password</label>
             <div class="password-field">
-              <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata laluan" required>
+              <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter password" required>
               <button class="password-toggle" type="button" aria-controls="password" aria-pressed="false" hidden>Tunjuk</button>
             </div>
           </div>
           <button class="login-submit" type="submit">Log Masuk <span aria-hidden="true">→</span></button>
         </form>
-        <p class="footnote">Akses untuk staf IT yang dibenarkan sahaja.</p>
+        <p class="footnote">Access is for authorised IT staff only.</p>
       </div>
     </section>
   </main>
